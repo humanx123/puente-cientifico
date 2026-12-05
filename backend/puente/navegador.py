@@ -118,7 +118,7 @@ def capturar(pagina: str, pdf: str | None = None, titulo: str = "Verificación",
 
 
 # ---------------------------------------------------------------------------
-# Sesión de navegador persistente por sitio (DDoS-Guard / Cloudflare de Anna's Archive, Sci-Hub…)
+# Sesión de navegador persistente por sitio (DDoS-Guard / Cloudflare de Z-Library, Sci-Hub…)
 # ---------------------------------------------------------------------------
 _sesiones: dict[str, object] = {}
 _JS_TEXTO = r"""

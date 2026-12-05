@@ -124,18 +124,15 @@ export default function Ajustes({ ajustes, setAjustes, estado }) {
               <PanelOpenAlex l={l} set={set} guardar={async () => setAjustes(await api.put('/api/ajustes', { literatura: l }))} />
               <PanelTunel l={l} set={set} />
               <div className="caja">
-                <div className="caja-cab"><span className="num">LB</span>LibGen y Anna's Archive</div>
+                <div className="caja-cab"><span className="num">LB</span>LibGen y Z-Library</div>
                 <div className="caja-cuerpo form-rejilla">
                   <Campo etiqueta="Espejo de LibGen" ayuda="Dominio de libgen-api-enhanced: li, bz, la, vg, gl…">
                     <input className="entrada mono" value={l.libgen_espejo} onChange={(e) => set('literatura', 'libgen_espejo', e.target.value.replace(/^\./, ''))} />
                   </Campo>
-                  <Campo etiqueta="Clave de miembro de Anna's Archive (opcional)" ayuda="Activa la descarga rápida oficial. Sin clave se descarga por md5 desde LibGen.">
-                    <input className="entrada mono" type="password" placeholder={l.annas_clave_configurada ? '•••• guardada' : ''} value={l.annas_clave} onChange={(e) => set('literatura', 'annas_clave', e.target.value)} />
+                  <Campo etiqueta="Dominios de Z-Library (se prueban en orden)" ancho ayuda="Cambian con frecuencia. La app usa la API de Z-Library (la misma que su app móvil).">
+                    <ListaEditable valores={l.zlib_dominios} onChange={(v) => set('literatura', 'zlib_dominios', v)} placeholder="z-lib.xx" />
                   </Campo>
-                  <Campo etiqueta="Dominios de Anna's Archive (se prueban en orden)" ancho ayuda="Cambian con frecuencia: consulta la sección FAQ de un espejo que funcione. Admite direcciones .onion si usas Tor.">
-                    <ListaEditable valores={l.annas_dominios} onChange={(v) => set('literatura', 'annas_dominios', v)} placeholder="annas-archive.xx" />
-                  </Campo>
-                  <div className="ancho"><Casilla checked={l.annas_doh} onChange={(v) => set('literatura', 'annas_doh', v)}>Resolver con DNS sobre HTTPS (Cloudflare) si el DNS de mi proveedor no encuentra el dominio</Casilla></div>
+                  <PanelZlib conectado={l.zlib_userkey_configurada} setAjustes={setAjustes} />
                 </div>
               </div>
               <div className="form-rejilla">
@@ -210,7 +207,7 @@ export default function Ajustes({ ajustes, setAjustes, estado }) {
                     <li><b>SciHubEVA</b> (leovan): cliente de Sci-Hub con espejos, XPath, CAPTCHA, rangos, proxy y nombres de archivo.</li>
                     <li><b>science-hub</b> (goldruma): agregador de avisos y noticias con etiquetas por nivel, área y categoría.</li>
                     <li><b>libgen-api-enhanced</b> (onurhanak): búsqueda en Library Genesis por título y autor, temas, filtros y enlaces directos.</li>
-                    <li><b>Anna's Archive</b> (LilyLoops/annas-archive): búsqueda en su catálogo unificado y descarga rápida de miembros.</li>
+                    <li><b>zlib</b> (heartleo/zlib): cliente de la API de Z-Library para buscar y descargar libros con tu cuenta.</li>
                     <li><b>Tor</b> (The Tor Project): túnel de privacidad para literatura, con puentes Snowflake y obfs4.</li>
                   </ul>
                   <div className="fila">
@@ -424,7 +421,7 @@ function PanelTunel({ l, set }) {
     <div className="caja">
       <div className="caja-cab"><span className="num">VPN</span>Túnel de privacidad para literatura</div>
       <div className="caja-cuerpo col">
-        <div className="tenue" style={{ fontSize: 12.5 }}>Solo afecta a búsquedas y descargas de literatura (OpenAlex, Sci-Hub, LibGen, Anna's Archive). La IA y las noticias usan tu conexión normal. No necesita permisos de administrador.</div>
+        <div className="tenue" style={{ fontSize: 12.5 }}>Solo afecta a búsquedas y descargas de literatura (OpenAlex, Sci-Hub, LibGen, Z-Library). La IA y las noticias usan tu conexión normal. No necesita permisos de administrador.</div>
         <div className="grupo-btn" style={{ width: 'fit-content' }}>
           {[['directo', 'Directo'], ['tor', 'Tor integrado (código abierto)'], ['proxy', 'Proxy de mi VPN']].map(([k, txt]) => (
             <button key={k} className={`btn ${l.tunel === k ? 'activo' : ''}`} disabled={k === 'tor' && t && !t.disponible} onClick={() => set('literatura', 'tunel', k)}>{txt}</button>
@@ -433,7 +430,7 @@ function PanelTunel({ l, set }) {
         {l.tunel !== 'directo' && (
           <Campo etiqueta="Qué pasa por el túnel">
             <select className="entrada" value={l.tunel_alcance || 'bloqueados'} onChange={(e) => set('literatura', 'tunel_alcance', e.target.value)}>
-              <option value="bloqueados">Solo sitios bloqueados: Sci-Hub, LibGen y Anna's Archive (recomendado)</option>
+              <option value="bloqueados">Solo sitios bloqueados: Sci-Hub, LibGen y Z-Library (recomendado)</option>
               <option value="todo">Toda la literatura (OpenAlex por Tor suele dar error 429 y pasa a Crossref)</option>
             </select>
           </Campo>
@@ -478,6 +475,51 @@ function PanelTunel({ l, set }) {
         <div className="tenue" style={{ fontSize: 12 }}>Guarda los ajustes para aplicar el modo. Tor es más lento en descargas grandes.</div>
       </div>
     </div>
+  )
+}
+
+// Sesión de Z-Library: el correo y la contraseña solo se envían para iniciar sesión; se guardan el id y la clave de sesión
+function PanelZlib({ conectado, setAjustes }) {
+  const avisar = useAviso()
+  const [correo, setCorreo] = useState('')
+  const [clave, setClave] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [cuota, setCuota] = useState(null)
+  useEffect(() => {
+    if (conectado) api.get('/api/zlib/cuota').then(setCuota).catch(() => setCuota(null))
+    else setCuota(null)
+  }, [conectado])
+  const entrar = async () => {
+    setOcupado(true)
+    try {
+      const r = await api.post('/api/zlib/sesion', { correo, clave })
+      setClave(''); setCuota(r); setAjustes(await api.get('/api/ajustes'))
+      avisar('Sesión de Z-Library iniciada.', 'ok')
+    } catch (e) { avisar(e.message, 'error', 9000) } finally { setOcupado(false) }
+  }
+  const salir = async () => {
+    try { await api.del('/api/zlib/sesion'); setAjustes(await api.get('/api/ajustes')); avisar('Sesión de Z-Library cerrada.', 'ok') }
+    catch (e) { avisar(e.message, 'error') }
+  }
+  if (conectado) return (
+    <div className="ancho fila">
+      <span className="chip verde">Sesión de Z-Library iniciada</span>
+      {cuota?.limite > 0 && <span className="tenue" style={{ fontSize: 12.5 }}>{cuota.restantes} de {cuota.limite} descargas disponibles hoy</span>}
+      <button className="btn chico" onClick={salir}>Cerrar sesión</button>
+    </div>
+  )
+  return (
+    <>
+      <Campo etiqueta="Correo de tu cuenta de Z-Library" ayuda="Opcional: sin sesión se busca igual y se descarga por md5 desde LibGen.">
+        <input className="entrada" type="email" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} />
+      </Campo>
+      <Campo etiqueta="Contraseña" ayuda="No se guarda: solo se usa para obtener la sesión.">
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input className="entrada" type="password" autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && entrar()} />
+          <button className="btn negro" onClick={entrar} disabled={ocupado || !correo || !clave}>{ocupado ? <Loader2 size={15} className="girar" /> : null}Iniciar sesión</button>
+        </div>
+      </Campo>
+    </>
   )
 }
 

@@ -640,7 +640,7 @@ def _bajar_imagen(url: str) -> bytes:
 
 @app.get("/api/portada")
 def portada(url: str = "", titulo: str = "", autor: str = ""):
-    """Portadas de LibGen/Anna's pedidas desde aquí (por el túnel si está activo) y en caché.
+    """Portadas de LibGen/Z-Library pedidas desde aquí (por el túnel si está activo) y en caché.
     LibGen a veces sirve portadas vacías: entonces se busca en Open Library por título y autor."""
     import hashlib
     from puente.config import CACHE_DIR
@@ -668,13 +668,38 @@ def portada(url: str = "", titulo: str = "", autor: str = ""):
     return FileResponse(ruta, media_type="image/jpeg", headers={"Cache-Control": "max-age=604800"})
 
 
-@app.get("/api/annas/buscar")
-def annas_buscar(q: str, modo: str = "todo", tipos: str = "", extension: str = "", idioma: str = "",
-                 orden: str = "relevancia", pagina: int = 1):
-    from puente import annas
+@app.get("/api/zlib/buscar")
+def zlib_buscar(q: str, modo: str = "todo", extension: str = "", idioma: str = "",
+                orden: str = "relevancia", pagina: int = 1, anio: str = ""):
+    from puente import zlib
     try:
-        return annas.buscar(q, modo, [t for t in tipos.split(",") if t], extension, idioma, orden, pagina)
-    except annas.AnnasError as e:
+        return zlib.buscar(q, modo, extension, idioma, orden, pagina, anio)
+    except zlib.ZlibError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/zlib/sesion")
+def zlib_sesion(datos: dict = Body(...)):
+    """Inicia sesión con correo y contraseña; solo se guardan el id y la clave de sesión."""
+    from puente import zlib
+    try:
+        return zlib.iniciar_sesion(datos.get("correo", ""), datos.get("clave", ""))
+    except zlib.ZlibError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/zlib/sesion")
+def zlib_cerrar():
+    from puente import zlib
+    return zlib.cerrar_sesion()
+
+
+@app.get("/api/zlib/cuota")
+def zlib_cuota():
+    from puente import zlib
+    try:
+        return zlib.cuota()
+    except zlib.ZlibError as e:
         raise HTTPException(400, str(e))
 
 
@@ -684,10 +709,10 @@ def libgen_buscar_ia(datos: dict = Body(...)):
     return busqueda_ia.buscar_libros(datos.get("pregunta", ""), fuente="libgen")
 
 
-@app.post("/api/annas/buscar-ia")
-def annas_buscar_ia(datos: dict = Body(...)):
+@app.post("/api/zlib/buscar-ia")
+def zlib_buscar_ia(datos: dict = Body(...)):
     from puente import busqueda_ia
-    return busqueda_ia.buscar_libros(datos.get("pregunta", ""), fuente="annas")
+    return busqueda_ia.buscar_libros(datos.get("pregunta", ""), fuente="zlib")
 
 
 @app.get("/api/tunel")

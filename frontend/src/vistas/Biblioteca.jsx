@@ -248,6 +248,7 @@ export default function Biblioteca({ abrirDoc, version, refrescar, irA }) {
                       {d.origen === 'acceso abierto' && <span className="chip verde">OA</span>}
                       {d.origen === 'libgen' && <span className="chip azul">LibGen</span>}
                       {d.origen === 'annas' && <span className="chip azul">Anna's</span>}
+                      {d.origen === 'zlib' && <span className="chip azul">Z-Library</span>}
                     </div>
                   </div>
                   <div className="acciones"><button className="btn icono chico" onClick={(e) => abrirMenu(e, d)}><MoreVertical size={14} /></button></div>

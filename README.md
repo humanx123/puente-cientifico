@@ -15,7 +15,7 @@ App de escritorio para Windows, en español, que reúne varios proyectos de cód
 | [PageBridge](https://github.com/txp666/PageBridge) | Biblioteca PDF, traducción que conserva la maquetación, vista original/comparar/traducción, glosarios, asistente con citas de página, búsqueda de literatura en OpenAlex |
 | [SciHubEVA](https://github.com/leovan/SciHubEVA) | Cliente de Sci-Hub: DOI, PMID, URL y rangos `{1-10}`, rotación de espejos, XPath configurables, CAPTCHA asistido, DDoS-Guard, proxy HTTP/SOCKS5, formato de nombre `{id}_{year}_{author}_{title}` |
 | [libgen-api-enhanced](https://github.com/onurhanak/libgen-api-enhanced) | Búsqueda en Library Genesis por todo, título o autor; temas (libros, ficción, cómics, revistas, normas), filtros y enlace directo de descarga |
-| [annas-archive](https://github.com/LilyLoops/annas-archive) | Código del sitio de Anna's Archive. La app consulta una instancia pública con su formato de tabla y usa su API de descarga rápida para miembros, o LibGen por md5 |
+| [zlib](https://github.com/heartleo/zlib) | Cliente de la API de Z-Library (EAPI). La app replica sus peticiones: búsqueda sin cuenta y, con sesión, enlace de descarga directo; sin sesión descarga por md5 desde LibGen |
 | [Tor](https://www.torproject.org/) | Túnel de privacidad opcional, solo para literatura y sin permisos de administrador; resuelve bloqueos de DNS o de dominio |
 | [science-hub](https://github.com/goldruma/science-hub) | Agregador de noticias y convocatorias con fuentes RSS/HTML, etiquetas por nivel, área y categoría, y deduplicación. Adaptado a fuentes científicas en español y actualizado en segundo plano en vez de GitHub Actions |
 
@@ -120,10 +120,10 @@ Busca y descarga artículos científicos de múltiples fuentes:
 
 ### Libros
 
-Accede a libros y documentos desde Library Genesis y Anna's Archive:
+Accede a libros y documentos desde Library Genesis y Z-Library:
 
 - **LibGen:** búsqueda por título, autor o tema en las categorías de libros, ficción, cómics, revistas y normas técnicas
-- **Anna's Archive:** interfaz alternativa con descarga rápida para miembros o fallback a LibGen por md5
+- **Z-Library:** búsqueda por título, autor, idioma, año y orden sin necesidad de cuenta; con sesión iniciada (opcional, solo se guarda la sesión, nunca la contraseña) usa su descarga directa, y si no, LibGen por md5
 - **Búsqueda con IA:** igual que en artículos, describe lo que necesitas y el asistente optimiza la búsqueda
 - **Conversión automática:** EPUB, MOBI, FB2, CBZ y XPS se convierten a PDF al importarlos a la biblioteca
 - **Filtros:** idioma, tipo de contenido, año de publicación
@@ -152,7 +152,7 @@ Evita bloqueos de acceso sin instalar software adicional:
   - Puentes Snowflake u obfs4 para países con censura
   - Selección de país de salida (`de,nl,us...`)
 - **Proxy externo:** usa el SOCKS5 o HTTP de tu VPN existente
-- **Alcance configurable:** aplica el túnel solo a sitios bloqueados (Sci-Hub, LibGen, Anna's) o a todo el tráfico de literatura
+- **Alcance configurable:** aplica el túnel solo a sitios bloqueados (Sci-Hub, LibGen, Z-Library) o a todo el tráfico de literatura
 
 ---
 

@@ -5,7 +5,7 @@ Orden (de lo más fiable a lo más bloqueado):
    Figshare y Zenodo detectan el material suplementario («IsSupplementTo») y saltan al artículo principal.
 2. Copias abiertas: OpenAlex (todas sus ubicaciones), Unpaywall (si hay correo), Semantic Scholar y Europe PMC.
 3. La página del DOI: enlace del PDF declarado por la revista (meta citation_pdf_url).
-4. Anna's Archive y LibGen por DOI y por título (md5 → enlace directo).
+4. Z-Library y LibGen por DOI y por título (md5 → enlace directo).
 5. Sci-Hub (rotación de espejos, lógica de SciHubEVA).
 Si una fuente responde con verificación anti-robots (403 / «Just a moment»), se ofrece la ventana de
 verificación integrada (navegador.py), que usa un Edge real para superarla.

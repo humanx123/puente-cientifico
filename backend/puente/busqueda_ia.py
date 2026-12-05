@@ -5,14 +5,14 @@
 2. Se lanzan en OpenAlex (o Crossref si se agota el cupo) y se combinan sin duplicados.
 3. El modelo puntúa la relevancia de cada resultado y explica en una frase por qué encaja.
 
-También soporta búsqueda de libros en LibGen y Anna's Archive con la misma estrategia.
+También soporta búsqueda de libros en LibGen y Z-Library con la misma estrategia.
 """
 from __future__ import annotations
 
 import json
 import re
 
-from . import annas, libgen, literature, llm
+from . import libgen, literature, llm, zlib
 
 
 def _json(texto: str):
@@ -106,7 +106,7 @@ def buscar(pregunta: str, solo_abierto: bool = False) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Búsqueda de libros con IA (LibGen y Anna's Archive)
+# Búsqueda de libros con IA (LibGen y Z-Library)
 # ---------------------------------------------------------------------------
 
 def planificar_libros(pregunta: str) -> dict:
@@ -159,7 +159,7 @@ def puntuar_libros(pregunta: str, libros: list[dict]) -> dict[str, dict]:
 
 
 def buscar_libros(pregunta: str, fuente: str = "libgen") -> dict:
-    """Búsqueda de libros asistida por IA en LibGen o Anna's Archive."""
+    """Búsqueda de libros asistida por IA en LibGen o Z-Library."""
     pregunta = (pregunta or "").strip()
     if len(pregunta) < 4:
         raise literature.LitError("Describe con un poco más de detalle qué buscas.")
@@ -170,13 +170,13 @@ def buscar_libros(pregunta: str, fuente: str = "libgen") -> dict:
 
     for q in plan["consultas"][:3]:
         try:
-            if fuente == "annas":
-                r = annas.buscar(q=q, modo="todo", tipos=tipos or None, idioma=idioma)
+            if fuente == "zlib":
+                r = zlib.buscar(q=q, modo="todo", idioma=idioma)
                 items = r.get("resultados") or []
             else:
                 r = libgen.buscar(q=q, modo="todo", temas=tipos or ["libros"], idioma=idioma)
                 items = r.get("libros") or []
-        except (libgen.LibgenError, annas.AnnasError) as e:
+        except (libgen.LibgenError, zlib.ZlibError) as e:
             avisos.append(str(e))
             continue
         for l in items[:20]:
@@ -187,8 +187,8 @@ def buscar_libros(pregunta: str, fuente: str = "libgen") -> dict:
 
     if plan.get("titulo"):
         try:
-            if fuente == "annas":
-                r = annas.buscar(q=plan["titulo"], modo="titulo", tipos=tipos or None, idioma=idioma)
+            if fuente == "zlib":
+                r = zlib.buscar(q=plan["titulo"], modo="titulo", idioma=idioma)
                 items = r.get("resultados") or []
             else:
                 r = libgen.buscar(q=plan["titulo"], modo="titulo", temas=tipos or ["libros"], idioma=idioma)
@@ -198,13 +198,13 @@ def buscar_libros(pregunta: str, fuente: str = "libgen") -> dict:
                 if md5 and md5 not in vistos:
                     vistos.add(md5)
                     libros.insert(0, l)
-        except (libgen.LibgenError, annas.AnnasError) as e:
+        except (libgen.LibgenError, zlib.ZlibError) as e:
             avisos.append(str(e))
 
     if plan.get("autor"):
         try:
-            if fuente == "annas":
-                r = annas.buscar(q=plan["autor"], modo="autor", tipos=tipos or None, idioma=idioma)
+            if fuente == "zlib":
+                r = zlib.buscar(q=plan["autor"], modo="autor", idioma=idioma)
                 items = r.get("resultados") or []
             else:
                 r = libgen.buscar(q=plan["autor"], modo="autor", temas=tipos or ["libros"], idioma=idioma)
@@ -214,7 +214,7 @@ def buscar_libros(pregunta: str, fuente: str = "libgen") -> dict:
                 if md5 and md5 not in vistos:
                     vistos.add(md5)
                     libros.append(l)
-        except (libgen.LibgenError, annas.AnnasError) as e:
+        except (libgen.LibgenError, zlib.ZlibError) as e:
             avisos.append(str(e))
 
     puntos = puntuar_libros(pregunta, libros) if libros else {}

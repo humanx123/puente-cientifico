@@ -91,11 +91,11 @@ DEFAULT_SETTINGS = {
         "openalex_clave": "",
         "guardar_copia_en": "",  # carpeta extra donde dejar el PDF además de la biblioteca
         "libgen_espejo": "rs",  # dominio de LibGen: rs, is, li, gs, st…
-        "annas_dominios": ["annas-archive.gs", "annas-archive.gl", "annas-archive.pk", "annas-archive.gd"],
-        "annas_clave": "",  # clave de miembro (descarga rápida); opcional
-        "annas_doh": True,  # resolver con DNS sobre HTTPS si el DNS del sistema no resuelve
+        "zlib_dominios": ["z-lib.gd", "z-library.ec", "z-library.sk", "1lib.sk"],
+        "zlib_userid": "",  # sesión de Z-Library (se obtiene al iniciar sesión; la contraseña no se guarda)
+        "zlib_userkey": "",
         "tunel": "directo",  # directo | tor | proxy
-        "tunel_alcance": "bloqueados",  # bloqueados (Sci-Hub, LibGen, Anna's) | todo
+        "tunel_alcance": "bloqueados",  # bloqueados (Sci-Hub, LibGen, Z-Library) | todo
         "tor_puerto": 9077,
         "tor_puentes": "ninguno",  # ninguno | snowflake | obfs4 | propios
         "tor_puentes_propios": "",
@@ -115,7 +115,7 @@ DEFAULT_SETTINGS = {
 
 _lock = threading.Lock()
 SECRETOS = (("traduccion", "openai_clave"), ("traduccion", "freellmapi_clave"),
-            ("literatura", "openalex_clave"), ("literatura", "proxy_clave"), ("literatura", "annas_clave"))
+            ("literatura", "openalex_clave"), ("literatura", "proxy_clave"), ("literatura", "zlib_userid"), ("literatura", "zlib_userkey"))
 
 
 def _merge(base: dict, extra: dict) -> dict:

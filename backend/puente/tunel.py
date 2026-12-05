@@ -9,7 +9,7 @@ Modos (Ajustes → Literatura → Túnel):
 - "proxy":   el proxy HTTP/SOCKS5 de tu VPN (Mysterium, Proton, WireGuard con proxy, etc.).
 
 Solo pasa por el túnel el tráfico de literatura (OpenAlex, acceso abierto, Sci-Hub, LibGen,
-Anna's Archive). La IA y las noticias usan la conexión normal.
+Z-Library). La IA y las noticias usan la conexión normal.
 """
 from __future__ import annotations
 

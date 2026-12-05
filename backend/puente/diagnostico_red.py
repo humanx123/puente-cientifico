@@ -2,7 +2,7 @@
 
 Comprueba cada servicio por cada ruta disponible (directa y túnel) y propone/aplica reparaciones:
 reiniciar Tor (cerrando copias huérfanas, con puentes Snowflake si no conecta), reordenar espejos de
-Sci-Hub y dominios de Anna's Archive para que los que funcionan vayan primero, elegir un espejo de
+Sci-Hub y dominios de Z-Library para que los que funcionan vayan primero, elegir un espejo de
 LibGen que responda y ajustar el alcance del túnel.
 """
 from __future__ import annotations
@@ -54,37 +54,11 @@ def _probar_libgen(espejo, ruta):
     return f
 
 
-def _probar_annas(base, ruta):
-    from .annas import describir_respuesta
+def _probar_zlib(base, ruta):
     def f():
-        r = _sesion("annas", ruta).get(base + "/search", params={"q": "biology", "display": "table"}, timeout=30)
-        n = len(set(re.findall(r"/md5/([0-9a-f]{32})", r.text)))
-        if r.status_code == 200 and n:
-            return True, f"{n} resultados de prueba", base
-        return False, describir_respuesta(r), base
+        from . import zlib
+        return zlib.probar(base, ruta)
     return f
-
-
-def _annas_por_navegador(dominios) -> list[dict]:
-    from . import navegador
-    if not dominios or not navegador.disponible():
-        return []
-    out = []
-    for d in dominios:
-        base = d if d.startswith("http") else "https://" + d
-        def f(base=base):
-            r = navegador.obtener_texto(base, base + "/search?q=biology&display=table")
-            if not r:
-                return False, "el navegador integrado no superó la verificación", base
-            n = len(set(re.findall(r"/md5/([0-9a-f]{32})", r[1] or "")))
-            if r[0] == 200 and n:
-                return True, f"{n} resultados de prueba (navegador integrado)", base
-            return False, f"navegador integrado: HTTP {r[0]}, sin resultados", base
-        ok, det, ms, dato = _medir(f)
-        out.append(_r("Anna's Archive", urllib.parse.urlsplit(base).hostname, "navegador", ok, det, ms, dato))
-        if ok:
-            break  # basta uno: cada prueba abre una sesión en la ventana y tarda
-    return out
 
 
 def _probar_scihub(base, ruta):
@@ -158,9 +132,9 @@ def ejecutar() -> dict:
     for ruta in rutas:
         for e in ESPEJOS_LIBGEN:
             tareas.append(("LibGen", f"libgen.{e}", ruta, _probar_libgen(e, ruta)))
-        for d in s.get("annas_dominios") or []:
+        for d in s.get("zlib_dominios") or []:
             base = d if d.startswith("http") else "https://" + d
-            tareas.append(("Anna's Archive", urllib.parse.urlsplit(base).hostname, ruta, _probar_annas(base, ruta)))
+            tareas.append(("Z-Library", urllib.parse.urlsplit(base).hostname, ruta, _probar_zlib(base, ruta)))
         for m in [s["scihub_url"]] + [x for x in s.get("scihub_espejos", []) if x != s["scihub_url"]]:
             tareas.append(("Sci-Hub", urllib.parse.urlsplit(m).hostname, ruta, _probar_scihub(m.rstrip("/"), ruta)))
     with cf.ThreadPoolExecutor(max_workers=10) as ex:
@@ -169,10 +143,7 @@ def ejecutar() -> dict:
             g, n, r = futuros[fut]
             ok, det, ms, dato = fut.result()
             res.append(_r(g, n, r, ok, det, ms, dato))
-    # Anna's Archive sin respuesta para Python: probar como lo hace la búsqueda real, con el navegador integrado
-    if not _que_funciona(res, "Anna's Archive"):
-        res.extend(_annas_por_navegador(s.get("annas_dominios") or []))
-    orden ={"Conexión": 0, "App": 1, "Túnel": 2, "LibGen": 3, "Anna's Archive": 4, "Sci-Hub": 5}
+    orden = {"Conexión": 0, "App": 1, "Túnel": 2, "LibGen": 3, "Z-Library": 4, "Sci-Hub": 5}
     res.sort(key=lambda x: (orden.get(x["grupo"], 9), x["nombre"], x["ruta"]))
     _ultimo.clear()
     _ultimo.update(resultados=res, cuando=time.time())
@@ -189,7 +160,7 @@ def sugerencias(res) -> list[str]:
     t = [x for x in res if x["grupo"] == "Túnel" and x["nombre"] == "Tor"]
     if t and not t[0]["ok"]:
         out.append("Reiniciar Tor" + (" con puentes Snowflake" if s.get("tor_puentes", "ninguno") == "ninguno" else ""))
-    for g in ("LibGen", "Anna's Archive", "Sci-Hub"):
+    for g in ("LibGen", "Z-Library", "Sci-Hub"):
         bien = _que_funciona(res, g)
         if not bien:
             out.append(f"{g}: no responde por ninguna ruta" + (" (prueba activar el túnel Tor)" if s.get("tunel", "directo") == "directo" else ""))
@@ -228,20 +199,20 @@ def reparar() -> dict:
     # Alcance
     if s.get("tunel_alcance") == "todo":
         cambios["tunel_alcance"] = "bloqueados"
-        acciones.append("El túnel ahora solo se usa para Sci-Hub, LibGen y Anna's Archive.")
+        acciones.append("El túnel ahora solo se usa para Sci-Hub, LibGen y Z-Library.")
     # LibGen
     bien = _que_funciona(res, "LibGen")
     if bien and not any(x["dato"] == s.get("libgen_espejo") for x in bien):
         cambios["libgen_espejo"] = bien[0]["dato"]
         acciones.append(f"Espejo de LibGen cambiado a libgen.{bien[0]['dato']}.")
-    # Anna's: dominios que funcionan primero
-    bien = [x["dato"].replace("https://", "") for x in _que_funciona(res, "Anna's Archive")]
+    # Z-Library: dominios que funcionan primero
+    bien = [x["dato"].replace("https://", "") for x in _que_funciona(res, "Z-Library")]
     if bien:
-        actual = s.get("annas_dominios") or []
+        actual = s.get("zlib_dominios") or []
         nuevo = list(dict.fromkeys(bien + actual))
         if nuevo != actual:
-            cambios["annas_dominios"] = nuevo
-            acciones.append(f"Anna's Archive: {bien[0]} pasa a ser el primer dominio.")
+            cambios["zlib_dominios"] = nuevo
+            acciones.append(f"Z-Library: {bien[0]} pasa a ser el primer dominio.")
     # Sci-Hub: espejos que responden primero
     bien = [x["dato"] for x in _que_funciona(res, "Sci-Hub")]
     if bien:

@@ -117,11 +117,11 @@ def url_publica(url: str) -> str:
 # ---------------------------------------------------------------------------
 # Sesión HTTP con proxy (SciHubEVA network_utils)
 # ---------------------------------------------------------------------------
-BLOQUEABLES = {"scihub", "libgen", "annas"}  # servicios que algunas redes bloquean
+BLOQUEABLES = {"scihub", "libgen", "zlib"}  # servicios que algunas redes bloquean
 
 
 def sesion(servicio: str = "general", forzar: str | None = None) -> requests.Session:
-    """Sesión HTTP. Con alcance «bloqueados» (por defecto) solo Sci-Hub, LibGen y Anna's van por el túnel:
+    """Sesión HTTP. Con alcance «bloqueados» (por defecto) solo Sci-Hub, LibGen y Z-Library van por el túnel:
     OpenAlex/Crossref/revistas abiertas funcionan mejor directos (por Tor, OpenAlex responde 429 siempre).
     forzar = "directo" | "tunel" para el diagnóstico y los reintentos."""
     s = load_settings()["literatura"]
@@ -656,6 +656,10 @@ def encolar_obras(obras: list[dict], fuente: str | None = None) -> list[dict]:
     return creados
 
 
+def _id_libro_valido(l: dict) -> bool:
+    return bool(re.fullmatch(r"[0-9a-fA-F]{32}|z\d+-[0-9a-zA-Z]+", str(l.get("md5", ""))))
+
+
 def encolar_libros(libros: list[dict], fuente: str = "libgen") -> list[dict]:
     if not isinstance(libros, list) or not libros:
         raise LitError("No hay libros seleccionados.")
@@ -663,8 +667,8 @@ def encolar_libros(libros: list[dict], fuente: str = "libgen") -> list[dict]:
         raise LitError("Máximo 100 libros por lote.")
     creados = []
     for l in libros:
-        if isinstance(l, dict) and re.fullmatch(r"[0-9a-fA-F]{32}", str(l.get("md5", ""))):
-            t = _nuevo_trabajo(l.get("titulo") or l["md5"], l, "annas" if fuente == "annas" else "libgen")
+        if isinstance(l, dict) and _id_libro_valido(l):
+            t = _nuevo_trabajo(l.get("titulo") or l["md5"], l, "zlib" if fuente == "zlib" else "libgen")
             t["tipo"] = "libro"
             creados.append(publico(t))
     if not creados:
@@ -675,10 +679,10 @@ def encolar_libros(libros: list[dict], fuente: str = "libgen") -> list[dict]:
 
 
 def encolar_libro(libro: dict, fuente: str = "libgen") -> dict:
-    """Descarga de un resultado de LibGen (libgen-api-enhanced) o de Anna's Archive."""
-    if not isinstance(libro, dict) or not re.fullmatch(r"[0-9a-fA-F]{32}", str(libro.get("md5", ""))):
+    """Descarga de un resultado de LibGen (libgen-api-enhanced) o de Z-Library."""
+    if not isinstance(libro, dict) or not _id_libro_valido(libro):
         raise LitError("Resultado no válido (falta md5).")
-    t = _nuevo_trabajo(libro.get("titulo") or libro["md5"], libro, "annas" if fuente == "annas" else "libgen")
+    t = _nuevo_trabajo(libro.get("titulo") or libro["md5"], libro, "zlib" if fuente == "zlib" else "libgen")
     t["tipo"] = "libro"
     threading.Thread(target=_procesar_cola, args=([t["id"]],), daemon=True).start()
     return publico(t)
@@ -687,13 +691,13 @@ def encolar_libro(libro: dict, fuente: str = "libgen") -> dict:
 def _procesar_libro(t: dict) -> None:
     from . import libgen
     libro = t["obra"]
-    ya = db.row("SELECT id FROM documentos WHERE origen IN ('libgen','annas') AND titulo=? AND papelera IS NULL", (libro.get("titulo"),))
+    ya = db.row("SELECT id FROM documentos WHERE origen IN ('libgen','zlib','annas') AND titulo=? AND papelera IS NULL", (libro.get("titulo"),))
     if ya:
         t["estado"], t["documento_id"] = "duplicado", ya["id"]
         _log(t, "Ya está en tu biblioteca.", "ok")
         return
     t["estado"] = "buscando"
-    origen = "Anna's Archive" if t["fuente"] == "annas" else "LibGen"
+    origen = "Z-Library" if t["fuente"] == "zlib" else "LibGen"
     _log(t, f"{origen} · {(libro.get('extension') or '?').upper()} · {libro.get('tamano', '?')} · md5 {libro.get('md5')}")
     from . import tunel
     modo = load_settings()["literatura"].get("tunel", "directo")
@@ -704,11 +708,11 @@ def _procesar_libro(t: dict) -> None:
         except RuntimeError as e:
             raise LitError(str(e)) from None
         _log(t, "Túnel Tor listo.", "ok")
-    if t["fuente"] == "annas":
-        from . import annas
+    if t["fuente"] == "zlib":
+        from . import zlib
         try:
-            url, via = annas.enlace_descarga(libro)
-        except annas.AnnasError as e:
+            url, via = zlib.enlace_descarga(libro)
+        except zlib.ZlibError as e:
             t["pagina_url"] = libro.get("pagina_url")
             raise LitError(str(e)) from None
         _log(t, f"Descarga vía {via}")
@@ -727,6 +731,8 @@ def _procesar_libro(t: dict) -> None:
     r = None
     for intento, espera in enumerate((0, 6, 20)):
         if espera:
+            if not re.fullmatch(r"[0-9a-fA-F]{32}", str(libro.get("md5", ""))):
+                break  # sin md5 no hay espejo alternativo de LibGen
             dom = alternos[(intento - 1) % len(alternos)]
             _log(t, f"El servidor de descarga falló; reintento en {espera} s vía libgen.{dom}…", "aviso")
             time.sleep(espera)
@@ -735,7 +741,7 @@ def _procesar_libro(t: dict) -> None:
             except libgen.LibgenError:
                 pass
         try:
-            r = sesion("libgen").get(url, timeout=(20, max(_timeout(), 90)), stream=True, verify=False)
+            r = sesion("zlib" if t["fuente"] == "zlib" else "libgen").get(url, timeout=(20, max(_timeout(), 90)), stream=True, verify=False)
         except requests.RequestException as e:
             r = None
             ultimo = "sin respuesta del servidor (" + type(e).__name__ + ")"
@@ -793,7 +799,7 @@ def _procesar_libro(t: dict) -> None:
 
 
 def _procesar(t: dict) -> None:
-    if t["fuente"] in ("libgen", "annas"):
+    if t["fuente"] in ("libgen", "zlib"):
         return _procesar_libro(t)
     from . import navegador, resolver
     cfg = load_settings()["literatura"]
@@ -886,7 +892,7 @@ def _procesar(t: dict) -> None:
         return
 
     if t["fuente"] != "abierto":
-        # 4) Anna's Archive / LibGen por DOI y por título
+        # 4) Z-Library / LibGen por DOI y por título
         if _desde_bibliotecas(t, doi, (obra or {}).get("titulo") or ("" if doi else q)):
             return
         # 5) Sci-Hub
@@ -933,24 +939,24 @@ def coincide(ruta: Path, obra: dict | None, doi: str | None) -> tuple[bool, str]
 
 
 def _desde_bibliotecas(t: dict, doi: str | None, titulo: str) -> bool:
-    """Busca el artículo en Anna's Archive (por DOI y por título) y lo baja por md5 (LibGen / miembro)."""
-    from . import annas, libgen
+    """Busca el artículo en Z-Library (por DOI y por título) y lo baja con tu sesión o por md5 desde LibGen."""
+    from . import zlib
     consultas = [c for c in (doi, titulo) if c]
     for consulta in consultas:
         try:
-            r = annas.buscar(consulta, "titulo" if consulta == titulo else "todo")
-        except annas.AnnasError as e:
-            _log(t, "Anna's Archive: " + str(e)[:160], "aviso")
+            r = zlib.buscar(consulta, "titulo" if consulta == titulo else "todo")
+        except zlib.ZlibError as e:
+            _log(t, "Z-Library: " + str(e)[:160], "aviso")
             return False  # sin acceso al sitio: no repetir con el título
         candidatos = [x for x in r["resultados"] if x.get("extension") in ("pdf", "")]
         if consulta == titulo:
             norma = lambda s: re.sub(r"\W+", " ", (s or "").lower()).strip()
             candidatos = [x for x in candidatos if norma(titulo)[:60] in norma(x["titulo"]) or norma(x["titulo"])[:60] in norma(titulo)]
         for item in candidatos[:3]:
-            _log(t, f"Anna's Archive: «{item['titulo'][:80]}» · md5 {item['md5']}")
+            _log(t, f"Z-Library: «{item['titulo'][:80]}» · {item['md5']}")
             try:
-                url, via = annas.enlace_descarga(item)
-            except annas.AnnasError as e:
+                url, via = zlib.enlace_descarga(item)
+            except zlib.ZlibError as e:
                 _log(t, str(e)[:160], "aviso")
                 continue
             _log(t, f"Descarga vía {via}")
@@ -959,7 +965,7 @@ def _desde_bibliotecas(t: dict, doi: str | None, titulo: str) -> bool:
             except LitError as e:
                 _log(t, str(e), "aviso")
                 continue
-            if ruta and _importar_verificado(t, ruta, "annas", doi):
+            if ruta and _importar_verificado(t, ruta, "zlib", doi):
                 return True
     return False
 

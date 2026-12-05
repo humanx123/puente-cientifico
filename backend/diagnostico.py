@@ -140,7 +140,7 @@ def main():
         return 'activo, clave ' + ('valida' if e['clave_valida'] else 'NO valida')
     check('FreeLLMAPI', fl)
 
-    paso("7. Red: OpenAlex, LibGen, Anna's Archive, Sci-Hub y túnel")
+    paso("7. Red: OpenAlex, LibGen, Z-Library, Sci-Hub y túnel")
     if ok:
         def red():
             import json

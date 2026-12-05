@@ -14,7 +14,6 @@ const IDIOMAS_LIB = [['', 'Todos los idiomas'], ['es', 'Español'], ['en', 'Ingl
   ['de', 'Alemán'], ['it', 'Italiano'], ['ca', 'Catalán'], ['ru', 'Ruso'], ['zh', 'Chino'], ['ja', 'Japonés'], ['ar', 'Árabe'], ['nl', 'Neerlandés']]
 const MODOS = [['todo', 'Todo'], ['titulo', 'Título'], ['autor', 'Autor'], ['titulo_autor', 'Título + autor']]
 const TEMAS_LG = [['libros', 'Libros'], ['ficcion', 'Ficción'], ['comics', 'Cómics'], ['revistas', 'Revistas'], ['normas', 'Normas']]
-const TIPOS_AA = [['libros', 'No ficción'], ['ficcion', 'Ficción'], ['articulos', 'Artículos'], ['revistas', 'Revistas'], ['comics', 'Cómics'], ['normas', 'Normas']]
 
 // Autor clicable → nueva búsqueda por ese autor
 function Autores({ lista, onAutor, max = 8 }) {
@@ -42,7 +41,7 @@ function TunelChip() {
   const etiqueta = t.modo === 'tor' ? (t.estado === 'listo' ? 'Tor conectado' : t.estado === 'iniciando' ? `Tor ${t.progreso}%` : t.estado === 'error' ? 'Tor con error' : 'Tor en espera')
     : t.modo === 'proxy' ? 'Proxy / VPN' : 'Conexión directa'
   return (
-    <button className="btn tunel-chip" onClick={cambiar} title={(t.estado === 'error' ? `Error de Tor: ${t.mensaje}. Usa Ajustes → Diagnóstico → Reparar. ` : '') + 'Activa o desactiva el túnel Tor (solo Sci-Hub, LibGen y Anna\'s Archive)'}>
+    <button className="btn tunel-chip" onClick={cambiar} title={(t.estado === 'error' ? `Error de Tor: ${t.mensaje}. Usa Ajustes → Diagnóstico → Reparar. ` : '') + 'Activa o desactiva el túnel Tor (solo Sci-Hub, LibGen y Z-Library)'}>
       <span className={`luz ${t.modo === 'tor' ? t.estado : ''}`} />{t.modo === 'tor' ? <Shield size={14} /> : <ShieldOff size={14} />}{etiqueta}
     </button>
   )
@@ -84,7 +83,8 @@ function BarraModo({ modo, setModo, extra = [] }) {
 
 export default function Literatura({ trabajos, abrirDoc, ajustes }) {
   const avisar = useAviso()
-  const [pestana, setPestana] = usePref('lit.pestana', 'articulos')
+  const [pestanaGuardada, setPestana] = usePref('lit.pestana', 'articulos')
+  const pestana = pestanaGuardada === 'annas' ? 'zlib' : pestanaGuardada  // la pestaña de Anna's Archive se retiró
   const [captcha, setCaptcha] = useState('')
   const [abiertos, setAbiertos] = useState({})
 
@@ -104,19 +104,19 @@ export default function Literatura({ trabajos, abrirDoc, ajustes }) {
     catch (e) { avisar(e.message, 'error') }
   }
   const reintentar = (t) => {
-    if (t.fuente === 'libgen' || t.fuente === 'annas') return descargarLibro(t.obra, t.fuente)
+    if (t.fuente === 'libgen' || t.fuente === 'zlib') return descargarLibro(t.obra, t.fuente)
     return descargar(t.consulta, t.fuente === 'scihub' ? 'auto' : 'scihub', t.obra)
   }
 
   return (
     <>
-      <Cabecera eti="// literatura · openalex · acceso abierto · sci-hub · libgen · anna's archive" titulo="Literatura">
+      <Cabecera eti="// literatura · openalex · acceso abierto · sci-hub · libgen · z-library" titulo="Literatura">
         <div className="fila">
           <TunelChip />
           <div className="grupo-btn">
             <button className={`btn ${pestana === 'articulos' ? 'activo' : ''}`} onClick={() => setPestana('articulos')}><Search size={15} />Artículos</button>
             <button className={`btn ${pestana === 'libros' ? 'activo' : ''}`} onClick={() => setPestana('libros')}><BookMarked size={15} />LibGen</button>
-            <button className={`btn ${pestana === 'annas' ? 'activo' : ''}`} onClick={() => setPestana('annas')}><LibIcon size={15} />Anna's Archive</button>
+            <button className={`btn ${pestana === 'zlib' ? 'activo' : ''}`} onClick={() => setPestana('zlib')}><LibIcon size={15} />Z-Library</button>
             <button className={`btn ${pestana === 'lote' ? 'activo' : ''}`} onClick={() => setPestana('lote')}><Zap size={15} />Directa</button>
           </div>
         </div>
@@ -125,7 +125,7 @@ export default function Literatura({ trabajos, abrirDoc, ajustes }) {
         <div className="lit-res" style={{ flex: 1, minWidth: 0 }}>
           {pestana === 'articulos' && <Articulos descargar={descargar} />}
           {pestana === 'libros' && <Libros fuente="libgen" descargarLibro={descargarLibro} />}
-          {pestana === 'annas' && <Libros fuente="annas" descargarLibro={descargarLibro} />}
+          {pestana === 'zlib' && <Libros fuente="zlib" descargarLibro={descargarLibro} />}
           {pestana === 'lote' && <Lote descargar={descargar} ajustes={ajustes} />}
         </div>
 
@@ -144,7 +144,7 @@ export default function Literatura({ trabajos, abrirDoc, ajustes }) {
                   <div key={t.id} className="trabajo">
                     <div className="fila" style={{ cursor: 'pointer' }} onClick={() => setAbiertos((a) => ({ ...a, [t.id]: !ab }))}>
                       <span className={`chip ${cls}`}>{['buscando', 'descargando'].includes(t.estado) && <Loader2 size={11} className="girar" />}{txt}</span>
-                      <span className="mono" style={{ fontSize: 10.5 }}>{{ libgen: 'LIBGEN', annas: "ANNA'S" }[t.fuente] || t.tipo.toUpperCase()}</span>
+                      <span className="mono" style={{ fontSize: 10.5 }}>{{ libgen: 'LIBGEN', zlib: 'Z-LIB', annas: "ANNA'S" }[t.fuente] || t.tipo.toUpperCase()}</span>
                     </div>
                     <b style={{ fontSize: 12.5, wordBreak: 'break-word' }}>{t.obra?.titulo || t.consulta}</b>
                     {ab && <div className="consola">{t.registro.map((l, i) => <div key={i} className={l.nivel}>[{l.t}] {l.msg}</div>)}</div>}
@@ -335,14 +335,14 @@ function Articulos({ descargar }) {
 }
 
 // ---------------------------------------------------------------------------
-// Libros · LibGen (libgen-api-enhanced) y Anna's Archive
+// Libros · LibGen (libgen-api-enhanced) y Z-Library (API de heartleo/zlib)
 // ---------------------------------------------------------------------------
 function Libros({ fuente, descargarLibro }) {
   const avisar = useAviso()
-  const esAA = fuente === 'annas'
+  const esZ = fuente === 'zlib'
   const [modo, setModo] = usePref(`${fuente}.modo`, 'todo')
   const [q, setQ] = useState('')
-  const [temas, setTemas] = usePref(`${fuente}.temas`, esAA ? [] : ['libros'])
+  const [temas, setTemas] = usePref(`${fuente}.temas`, ['libros'])
   const [ext, setExt] = useState('')
   const [idioma, setIdioma] = usePref(`${fuente}.idioma`, '')
   const [anio, setAnio] = useState('')
@@ -362,10 +362,10 @@ function Libros({ fuente, descargarLibro }) {
     if (!texto?.trim()) return
     setCargando(true)
     try {
-      const r = esAA
-        ? await api.get('/api/annas/buscar' + qs({ q: texto, modo: m, tipos: temas.join(','), extension: ext, idioma, orden, pagina }))
+      const r = esZ
+        ? await api.get('/api/zlib/buscar' + qs({ q: texto, modo: m, extension: ext, idioma, orden, pagina, anio }))
         : await api.get('/api/libgen/buscar' + qs({ q: texto, modo: m, temas: temas.join(','), pagina, extension: ext, idioma, anio }))
-      const lista = esAA ? r.resultados : r.libros
+      const lista = esZ ? r.resultados : r.libros
       if (pagina === 1) seleccion.limpiar()
       setRes(pagina === 1 ? { ...r, lista } : { ...r, lista: [...(res?.lista || []), ...lista] })
       setUltima({ texto, m })
@@ -374,7 +374,7 @@ function Libros({ fuente, descargarLibro }) {
   const buscarIA = async () => {
     setCargando(true)
     try {
-      const endpoint = esAA ? '/api/annas/buscar-ia' : '/api/libgen/buscar-ia'
+      const endpoint = esZ ? '/api/zlib/buscar-ia' : '/api/libgen/buscar-ia'
       const r = await api.post(endpoint, { pregunta: q })
       seleccion.limpiar(); setRes(r); setUltima(null)
       if (r.aviso) avisar(r.aviso, 'info', 9000)
@@ -403,19 +403,20 @@ function Libros({ fuente, descargarLibro }) {
           <button className="btn primario" style={{ padding: '13px 20px' }} disabled={cargando}>{cargando ? <Loader2 size={16} className="girar" /> : <Search size={16} />}Buscar</button>
         </div>
         <div className="fila">
-          <div className="chips">{(esAA ? TIPOS_AA : TEMAS_LG).map(([k, t]) => <button key={k} type="button" className={`chip ${temas.includes(k) ? 'on' : ''}`} onClick={() => alternar(k)}>{t}</button>)}</div>
+          {!esZ && <div className="chips">{TEMAS_LG.map(([k, t]) => <button key={k} type="button" className={`chip ${temas.includes(k) ? 'on' : ''}`} onClick={() => alternar(k)}>{t}</button>)}</div>}
           <select className="entrada" style={{ width: 120 }} value={ext} onChange={(e) => setExt(e.target.value)}>
             <option value="">Formato</option>{['pdf', 'epub', 'mobi', 'djvu', 'fb2', 'azw3'].map((x) => <option key={x} value={x}>{x.toUpperCase()}</option>)}
           </select>
           <select className="entrada" style={{ width: 150 }} value={idioma} onChange={(e) => setIdioma(e.target.value)} title="Idioma del libro">
             {IDIOMAS_LIB.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
           </select>
-          {esAA ? (
-            <select className="entrada" style={{ width: 150 }} value={orden} onChange={(e) => setOrden(e.target.value)}>
-              <option value="relevancia">Relevancia</option><option value="recientes">Más recientes</option><option value="antiguos">Más antiguos</option>
-              <option value="grandes">Más grandes</option><option value="pequenos">Más pequeños</option>
+          {esZ && (
+            <select className="entrada" style={{ width: 170 }} value={orden} onChange={(e) => setOrden(e.target.value)}>
+              <option value="relevancia">Relevancia</option><option value="populares">Más populares</option><option value="recientes">Añadidos recientemente</option>
+              <option value="anio">Año de edición</option><option value="titulo">Título (A-Z)</option><option value="grandes">Más grandes</option><option value="pequenos">Más pequeños</option>
             </select>
-          ) : <input className="entrada mono" style={{ width: 90 }} placeholder="Año" value={anio} onChange={(e) => setAnio(e.target.value.replace(/\D/g, '').slice(0, 4))} />}
+          )}
+          <input className="entrada mono" style={{ width: 90 }} placeholder="Año" value={anio} onChange={(e) => setAnio(e.target.value.replace(/\D/g, '').slice(0, 4))} />
         </div>
       </form>
 
@@ -429,9 +430,9 @@ function Libros({ fuente, descargarLibro }) {
             {res.plan.tipos?.length > 0 && <span className="chip">tipos: {res.plan.tipos.join(', ')}</span>}</div>
         </div>
       )}
-      {!res && <Vacio titulo={esAA ? "Anna's Archive" : 'Library Genesis'}>
-        <p style={{ margin: 0, maxWidth: 600 }}>{esAA
-          ? "Catálogo unificado de LibGen, Z-Library, Sci-Hub e Internet Archive. Las descargas usan tu clave de miembro si la configuras; si no, se obtienen por md5 desde LibGen. Si tu red bloquea el sitio, activa el túnel Tor."
+      {!res && <Vacio titulo={esZ ? 'Z-Library' : 'Library Genesis'}>
+        <p style={{ margin: 0, maxWidth: 600 }}>{esZ
+          ? 'Millones de libros mediante la API de Z-Library. La búsqueda no necesita cuenta. Para descargar directamente inicia sesión en Ajustes → Literatura (cuenta gratuita, con límite diario); sin sesión se descarga por md5 desde LibGen.'
           : 'Libros, ficción, cómics, revistas y normas mediante libgen-api-enhanced. EPUB, MOBI, FB2 y CBZ se convierten a PDF para leerlos, anotarlos y traducirlos.'}</p>
       </Vacio>}
       {res && <div className="mono" style={{ marginBottom: 12, fontSize: 12 }}>{res.lista.length} RESULTADOS{res.dominio ? ` · ${res.dominio.replace('https://', '')}` : ''}</div>}
@@ -499,7 +500,7 @@ function Lote({ descargar, ajustes }) {
         </div>
       </div>
       <div className="aviso-legal">
-        <ShieldAlert size={15} style={{ verticalAlign: -2 }} /> Usa Sci-Hub, LibGen y Anna's Archive conforme a la legislación de derechos de autor de tu país. La app prioriza copias de acceso abierto cuando existen. Espejos, túnel Tor, proxy y formato de nombre se configuran en <b>Ajustes → Literatura</b>.
+        <ShieldAlert size={15} style={{ verticalAlign: -2 }} /> Usa Sci-Hub, LibGen y Z-Library conforme a la legislación de derechos de autor de tu país. La app prioriza copias de acceso abierto cuando existen. Espejos, túnel Tor, proxy y formato de nombre se configuran en <b>Ajustes → Literatura</b>.
       </div>
     </div>
   )
