@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Save, RefreshCw, FlaskConical, FolderOpen, Loader2, Cpu, BookMarked, Newspaper, Palette, Info, Trash2, Plus, Stethoscope, Wrench } from 'lucide-react'
 import { api, abrirRuta, abrirUrl, dialogoNativo, IDIOMAS_UI } from '../api.js'
 import { Cabecera, Campo, Casilla, PanelLateral, useAviso, usePeriodico } from '../ui.jsx'
+import { BuscarActualizaciones } from '../actualizacion.jsx'
 
 const PRESETS = [
   { n: 'OpenAI', url: 'https://api.openai.com/v1', m: 'gpt-4o-mini' },
@@ -22,7 +23,7 @@ const SECCIONES = [
   { id: 'acerca', texto: 'Acerca de', icono: Info },
 ]
 
-export default function Ajustes({ ajustes, setAjustes, estado }) {
+export default function Ajustes({ ajustes, setAjustes, estado, onNueva }) {
   const avisar = useAviso()
   const [sec, setSec] = useState('ia')
   const [a, setA] = useState(null)
@@ -210,6 +211,11 @@ export default function Ajustes({ ajustes, setAjustes, estado }) {
                     <li><b>zlib</b> (heartleo/zlib): cliente de la API de Z-Library para buscar y descargar libros con tu cuenta.</li>
                     <li><b>Tor</b> (The Tor Project): túnel de privacidad para literatura, con puentes Snowflake y obfs4.</li>
                   </ul>
+                  <div className="fila">
+                    <BuscarActualizaciones onNueva={onNueva} />
+                    <button className="btn chico" onClick={() => abrirUrl('https://github.com/humanx123/puente-cientifico/releases')}>Versiones en GitHub</button>
+                  </div>
+                  <Casilla checked={a.actualizaciones?.comprobar !== false} onChange={(v) => set('actualizaciones', 'comprobar', v)}>Avisarme cuando haya una versión nueva en GitHub (consulta la página pública de versiones, sin enviar datos tuyos; pulsa Guardar)</Casilla>
                   <div className="fila">
                     <button className="btn chico" onClick={() => abrirUrl('https://github.com/txp666/PageBridge')}>PageBridge</button>
                     <button className="btn chico" onClick={() => abrirUrl('https://github.com/leovan/SciHubEVA')}>SciHubEVA</button>

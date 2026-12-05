@@ -66,6 +66,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\runtime\pythonw.exe"; Paramet
 ; WebView2 (motor de la ventana): solo si falta. Windows 10/11 actualizados ya lo traen.
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Write-Host 'Descargando Microsoft Edge WebView2...'; curl.exe -L --progress-bar -o '{tmp}\MicrosoftEdgeWebview2Setup.exe' 'https://go.microsoft.com/fwlink/p/?LinkId=2124703'; Start-Process -FilePath '{tmp}\MicrosoftEdgeWebview2Setup.exe' -ArgumentList '/silent','/install' -Wait"""; StatusMsg: "Instalando WebView2 (necesario para la ventana)..."; Flags: waituntilterminated; Check: NeedWebView2
 Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\app\run.py"""; WorkingDir: "{app}\app"; Description: "Abrir {#AppName}"; Flags: postinstall nowait skipifsilent
+; Actualización silenciosa desde la propia app: vuelve a abrirla al terminar
+Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\app\run.py"""; WorkingDir: "{app}\app"; Flags: nowait; Check: WizardSilent
 
 [Code]
 function NeedWebView2: Boolean;

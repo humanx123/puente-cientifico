@@ -8,6 +8,7 @@ import Literatura from './vistas/Literatura.jsx'
 import Noticias from './vistas/Noticias.jsx'
 import Glosarios from './vistas/Glosarios.jsx'
 import Ajustes from './vistas/Ajustes.jsx'
+import { ModalActualizacion } from './actualizacion.jsx'
 
 const VISTAS = [
   { id: 'biblioteca', texto: 'Biblioteca', icono: Library },
@@ -28,6 +29,8 @@ export default function App() {
   const [noticiasEstado, setNoticiasEstado] = useState(null)
   const [reloj, setReloj] = useState(new Date())
   const [version, setVersion] = useState(0) // fuerza recarga de la biblioteca
+  const [nueva, setNueva] = useState(null) // release más reciente en GitHub, si es mayor
+  const [verNueva, setVerNueva] = useState(false)
 
   const recargarAjustes = useCallback(() => api.get('/api/ajustes').then(setAjustes).catch(() => {}), [])
   useEffect(() => { recargarAjustes(); api.get('/api/estado').then(setEstado).catch(() => {}) }, [recargarAjustes, version])
@@ -55,6 +58,11 @@ export default function App() {
     } catch { /* servidor ocupado */ }
   }, 1500)
   usePeriodico(async () => { try { setNoticiasEstado(await api.get('/api/noticias/estado')) } catch { /* */ } }, 15000)
+  // Sensor de actualizaciones: al abrir y cada hora (el servidor consulta GitHub como mucho cada 6 h)
+  usePeriodico(async () => {
+    try { const r = await api.get('/api/actualizacion'); setNueva(r.hay_nueva ? r : null) } catch { /* sin conexión */ }
+  }, 3600000)
+  const mostrarNueva = (r) => { setNueva(r); setVerNueva(true) }
   useEffect(() => { const id = setInterval(() => setReloj(new Date()), 30000); return () => clearInterval(id) }, [])
 
   // Cuando termina una descarga, refresca la biblioteca
@@ -99,6 +107,7 @@ export default function App() {
         </div>
         <div className="nav-pie">
           <button className="btn chico" onClick={cambiarTema} title="Tema claro u oscuro">{tema === 'oscuro' ? <Sun size={14} /> : <Moon size={14} />}<span className="solo-ancho">{tema === 'oscuro' ? 'Modo claro' : 'Modo oscuro'}</span></button>
+          {nueva && <button className="chip senal" title={`Hay una versión nueva: v${nueva.ultima}`} onClick={() => setVerNueva(true)}>{plegada ? '↑' : `ACTUALIZAR A v${nueva.ultima}`}</button>}
           <span className="tenue solo-ancho">v{estado?.version || '—'} · {estado?.estadisticas?.documentos ?? 0} DOCS</span>
         </div>
       </nav>
@@ -109,7 +118,7 @@ export default function App() {
         {vista === 'literatura' && <Literatura trabajos={trabajosL} abrirDoc={abrirDoc} ajustes={ajustes} />}
         {vista === 'noticias' && <Noticias estado={noticiasEstado} />}
         {vista === 'glosarios' && <Glosarios />}
-        {vista === 'ajustes' && <Ajustes ajustes={ajustes} setAjustes={setAjustes} estado={estado} />}
+        {vista === 'ajustes' && <Ajustes ajustes={ajustes} setAjustes={setAjustes} estado={estado} onNueva={mostrarNueva} />}
       </main>
 
       <footer className="estado-barra">
@@ -118,11 +127,13 @@ export default function App() {
           <span key={t.id}>TRADUCIENDO «{t.titulo.slice(0, 32)}» {t.paginas_hechas}/{t.paginas.length} PÁG · {t.segmentos_hechos}/{t.segmentos_total || '…'} SEG</span>
         ))}
         {lActivos.length > 0 && <span>DESCARGAS: {lActivos.length} EN CURSO{captchas ? ` · ${captchas} CAPTCHA PENDIENTE` : ''} <button onClick={() => setVista('literatura')}>VER</button></span>}
+        {nueva && <span>ACTUALIZACIÓN v{nueva.ultima} DISPONIBLE <button onClick={() => setVerNueva(true)}>VER</button></span>}
         <span style={{ marginLeft: 'auto' }}>
           NOTICIAS: {noticiasEstado?.en_curso ? 'ACTUALIZANDO…' : noticiasEstado?.ultima ? `ACT. ${new Date(noticiasEstado.ultima).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}` : '—'}
         </span>
         <span>{reloj.toLocaleDateString('es-MX', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase()} {reloj.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</span>
       </footer>
+      {verNueva && nueva && <ModalActualizacion info={nueva} onCerrar={() => setVerNueva(false)} />}
     </div>
   )
 }

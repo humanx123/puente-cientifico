@@ -111,6 +111,9 @@ DEFAULT_SETTINGS = {
         "acento": "#ff3d00",
         "zoom": 1.0,
     },
+    "actualizaciones": {
+        "comprobar": True,  # consultar GitHub (como mucho cada 6 h) por una versión nueva
+    },
 }
 
 _lock = threading.Lock()

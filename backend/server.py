@@ -13,7 +13,7 @@ from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from puente import APP_NAME, __version__, assistant, db, freellmapi, glossary, library, literature, llm, news, translate
+from puente import APP_NAME, __version__, actualizaciones, assistant, db, freellmapi, glossary, library, literature, llm, news, translate
 from puente.config import BASE_DIR, DATA, EXPORT_DIR, SECRETOS, load_settings, public_settings, save_settings
 
 app = FastAPI(title=APP_NAME, version=__version__)
@@ -440,6 +440,29 @@ def probar_modelo(datos: dict = Body(default={})):
     t = translate.traducir_textos(["The virus replicates in the host cell."], "en", "es", [], cfg)
     via = llm.ULTIMA_RUTA["via"] if cfg["proveedor"] != "ollama" else ""
     return {"ok": True, "modelo": llm.modelo_de(cfg) + (f" → {via}" if via else ""), "muestra": t[0]}
+
+
+def _cerrar_app() -> None:
+    """Cierra la ventana y el proceso para que el instalador pueda reemplazar los archivos."""
+    v = WINDOW.get("ventana")
+    try:
+        if v is not None:
+            v.destroy()
+    except Exception:
+        pass
+    threading.Timer(1.5, lambda: os._exit(0)).start()
+
+
+@app.get("/api/actualizacion")
+def actualizacion(forzar: bool = False):
+    if not forzar and not load_settings().get("actualizaciones", {}).get("comprobar", True):
+        return {"actual": __version__, "hay_nueva": False, "desactivado": True, "descarga": dict(actualizaciones.DESCARGA)}
+    return actualizaciones.comprobar(forzar)
+
+
+@app.post("/api/actualizacion/instalar")
+def actualizacion_instalar():
+    return actualizaciones.instalar(_cerrar_app)
 
 
 @app.get("/api/freellmapi/estado")
