@@ -242,12 +242,25 @@ function PanelFreeLLMAPI({ t, set, setAjustes, cargarModelos, cargandoM }) {
   const [ocupado, setOcupado] = useState(null)
   const refrescar = () => api.get('/api/freellmapi/estado').then(setEst).catch(() => setEst(null))
   useEffect(() => { refrescar() }, [t.freellmapi_url, t.freellmapi_clave_configurada])
+  const instalando = !!est?.instalacion?.activa
+  usePeriodico(async () => {
+    if (!instalando) return
+    const r = await api.get('/api/freellmapi/estado').catch(() => null)
+    if (!r) return
+    setEst(r)
+    if (!r.instalacion.activa) {
+      setAjustes(await api.get('/api/ajustes'))
+      if (r.instalacion.error) avisar(r.instalacion.error, 'error', 12000)
+      else avisar('FreeLLMAPI instalado y conectado. Añade claves de proveedores en su panel.', 'ok', 9000)
+    }
+  }, 1500, [instalando])
   const accion = async (k, fn, ok) => {
     setOcupado(k)
-    try { const r = await fn(); if (r?.corriendo !== undefined) setEst(r); setAjustes(await api.get('/api/ajustes')); avisar(ok, 'ok') }
-    catch (e) { avisar(e.message, 'error', 7000) } finally { setOcupado(null) }
+    try { const r = await fn(); if (r?.corriendo !== undefined || r?.activa !== undefined) refrescar(); setAjustes(await api.get('/api/ajustes')); if (ok) avisar(ok, 'ok') }
+    catch (e) { avisar(e.message, 'error', 9000) } finally { setOcupado(null) }
   }
   const luz = (b) => <span className={`chip ${b ? 'verde' : 'rojo'}`}>{b ? 'SÍ' : 'NO'}</span>
+  const ins = est?.instalacion
   return (
     <div className="col">
       <div className="aviso-legal" style={{ background: 'var(--papel-2)', color: 'var(--tinta)' }}>
@@ -264,15 +277,30 @@ function PanelFreeLLMAPI({ t, set, setAjustes, cargarModelos, cargandoM }) {
             <span className="fila" style={{ gap: 6 }}>Clave válida {luz(est?.clave_valida)}</span>
           </div>
           {est?.carpeta && <div className="mono tenue" style={{ fontSize: 11, marginTop: 8 }}>{est.carpeta}</div>}
+          {instalando || ins?.error ? (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 13, marginBottom: 6 }}>{ins.error ? <span style={{ color: 'var(--senal)' }}>{ins.error}</span> : ins.fase}</div>
+              {instalando && <div className="progreso"><div style={{ width: `${Math.round((ins.progreso || 0) * 100)}%` }} /></div>}
+            </div>
+          ) : null}
           <div className="fila" style={{ marginTop: 12 }}>
-            <button className="btn primario chico" disabled={!!ocupado} onClick={() => accion('imp', () => api.post('/api/freellmapi/importar-clave', { ruta: t.freellmapi_ruta }), 'Clave unificada importada desde FreeLLMAPI.')}>
-              {ocupado === 'imp' ? <Loader2 size={13} className="girar" /> : <Save size={13} />}Importar clave del equipo</button>
-            {!est?.corriendo && <button className="btn chico negro" disabled={!!ocupado} onClick={() => accion('arr', () => api.post('/api/freellmapi/arrancar'), 'FreeLLMAPI iniciado.')}>
+            {est && !est.instalado && est.local && !est.corriendo && (
+              <button className="btn primario chico" disabled={!!ocupado || instalando} title="Descarga el instalador oficial de GitHub (≈110 MB), comprueba su SHA-256 y lo instala para tu usuario"
+                onClick={() => accion('ins', () => api.post('/api/freellmapi/instalar'))}>
+                {instalando ? <Loader2 size={13} className="girar" /> : <Plus size={13} />}Instalar FreeLLMAPI</button>)}
+            {est?.detectado && (
+              <button className="btn primario chico" disabled={!!ocupado} onClick={() => accion('det', () => api.post('/api/freellmapi/sesion', { url: est.detectado }), 'Conectado con FreeLLMAPI de este equipo.')}>
+                <Wrench size={13} />Usar el de este equipo ({est.detectado.replace('http://', '')})</button>)}
+            {(est?.instalado || est?.corriendo) && !est?.clave_valida && (
+              <button className="btn primario chico" disabled={!!ocupado} onClick={() => accion('imp', () => api.post('/api/freellmapi/importar-clave', { ruta: t.freellmapi_ruta }), 'Clave unificada importada desde FreeLLMAPI.')}>
+                {ocupado === 'imp' ? <Loader2 size={13} className="girar" /> : <Save size={13} />}Importar clave del equipo</button>)}
+            {est?.instalado && !est?.corriendo && est?.local && <button className="btn chico negro" disabled={!!ocupado} onClick={() => accion('arr', () => api.post('/api/freellmapi/arrancar'), 'FreeLLMAPI iniciado.')}>
               {ocupado === 'arr' ? <Loader2 size={13} className="girar" /> : <FlaskConical size={13} />}Iniciar FreeLLMAPI</button>}
-            {est?.panel && <button className="btn chico" onClick={() => abrirUrl(est.panel)}>Abrir panel (claves y cadena)</button>}
+            {est?.corriendo && <button className="btn chico" onClick={() => abrirUrl(est.panel)}>Abrir panel (claves y cadena)</button>}
           </div>
         </div>
       </div>
+      <ConexionFreeLLMAPI t={t} est={est} accion={accion} ocupado={ocupado} />
       <div className="form-rejilla">
         <Campo etiqueta="Dirección del endpoint" ayuda="Local por defecto. También sirve una instancia remota (Raspberry Pi, servidor).">
           <input className="entrada mono" value={t.freellmapi_url} onChange={(e) => set('traduccion', 'freellmapi_url', e.target.value)} />
@@ -293,6 +321,70 @@ function PanelFreeLLMAPI({ t, set, setAjustes, cargarModelos, cargandoM }) {
           </div>
         </Campo>
         <div className="ancho"><Casilla checked={t.freellmapi_autoarranque} onChange={(v) => set('traduccion', 'freellmapi_autoarranque', v)}>Iniciar FreeLLMAPI automáticamente cuando haga falta traducir o preguntar</Casilla></div>
+      </div>
+    </div>
+  )
+}
+
+// Conectar con FreeLLMAPI en este equipo u otro de la red e iniciar sesión con la cuenta de su panel.
+// El correo y la contraseña solo viajan a FreeLLMAPI para obtener la clave unificada; no se guardan.
+function ConexionFreeLLMAPI({ t, est, accion, ocupado }) {
+  const actual = (() => { try { return new URL(t.freellmapi_url) } catch { return null } })()
+  const esLocal = !actual || ['127.0.0.1', 'localhost', '[::1]'].includes(actual.hostname)
+  const [modo, setModo] = useState(esLocal ? 'local' : 'red')
+  const [ip, setIp] = useState(esLocal ? '' : actual?.hostname || '')
+  const [puerto, setPuerto] = useState(actual?.port || '3001')
+  const [correo, setCorreo] = useState('')
+  const [clave, setClave] = useState('')
+  const [codigo, setCodigo] = useState('')
+  const destino = modo === 'red' ? `http://${ip.trim()}:${puerto.trim() || '3001'}/v1` : (est?.detectado || t.freellmapi_url)
+  const sinCuenta = est?.sin_cuenta && modo === (est?.local ? 'local' : 'red')
+  const conectar = (conCuenta) => accion('ses', async () => {
+    const r = await api.post('/api/freellmapi/sesion', conCuenta ? { url: destino, correo, clave, codigo } : { url: destino })
+    setClave(''); return r
+  }, conCuenta ? 'Sesión iniciada: clave unificada guardada.' : 'Conectado con FreeLLMAPI.')
+  return (
+    <div className="caja">
+      <div className="caja-cab"><span className="num">IP</span>Conexión y cuenta de FreeLLMAPI</div>
+      <div className="caja-cuerpo col" style={{ gap: 12 }}>
+        <div className="fila">
+          <button className={`btn chico ${modo === 'local' ? 'activo' : ''}`} onClick={() => setModo('local')}>Este equipo</button>
+          <button className={`btn chico ${modo === 'red' ? 'activo' : ''}`} onClick={() => setModo('red')}>Otro equipo de la red (IP)</button>
+        </div>
+        {modo === 'red' && (
+          <div className="form-rejilla">
+            <Campo etiqueta="IP o nombre del equipo" ayuda="Por ejemplo 192.168.1.50. En ese equipo FreeLLMAPI debe aceptar conexiones de la red (HOST=0.0.0.0 o «LAN access» en su app).">
+              <input className="entrada mono" placeholder="192.168.1.50" value={ip} onChange={(e) => setIp(e.target.value)} />
+            </Campo>
+            <Campo etiqueta="Puerto" ayuda="3001 para el servidor; 31415 para la app de escritorio.">
+              <input className="entrada mono" value={puerto} onChange={(e) => setPuerto(e.target.value.replace(/\D/g, ''))} />
+            </Campo>
+          </div>
+        )}
+        <div className="mono tenue" style={{ fontSize: 11.5 }}>Destino: {destino}</div>
+        {modo === 'local' && est?.sesion_escritorio && !est?.clave_valida && (
+          <div><button className="btn primario chico" disabled={!!ocupado} onClick={() => conectar(false)}>
+            {ocupado === 'ses' ? <Loader2 size={13} className="girar" /> : <Save size={13} />}Obtener la clave automáticamente</button></div>
+        )}
+        <div className="form-rejilla">
+          <Campo etiqueta="Correo de tu cuenta de FreeLLMAPI" ayuda={sinCuenta ? 'Ese FreeLLMAPI aún no tiene cuenta: se creará con estos datos.' : 'El de su panel. La app de escritorio en este equipo no lo necesita.'}>
+            <input className="entrada" type="email" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} />
+          </Campo>
+          <Campo etiqueta="Contraseña" ayuda={sinCuenta ? 'Mínimo 8 caracteres. No se guarda en Puente Científico.' : 'No se guarda: solo sirve para obtener la clave unificada.'}>
+            <input className="entrada" type="password" autoComplete={sinCuenta ? 'new-password' : 'current-password'} value={clave} onChange={(e) => setClave(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && correo && clave && conectar(true)} />
+          </Campo>
+          {modo === 'red' && sinCuenta && (
+            <Campo etiqueta="Código de configuración" ayuda="Lo muestra el registro de FreeLLMAPI al arrancar; solo se pide al crear la primera cuenta desde otro equipo.">
+              <input className="entrada mono" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+            </Campo>
+          )}
+        </div>
+        <div className="fila">
+          <button className="btn negro chico" disabled={!!ocupado || !correo || !clave || (modo === 'red' && !ip.trim())} onClick={() => conectar(true)}>
+            {ocupado === 'ses' ? <Loader2 size={13} className="girar" /> : null}{sinCuenta ? 'Crear cuenta y conectar' : 'Iniciar sesión y conectar'}</button>
+          {modo === 'red' && <button className="btn chico" disabled={!!ocupado || !ip.trim()} onClick={() => accion('url', () => api.post('/api/freellmapi/sesion', { url: destino }), 'FreeLLMAPI responde en esa dirección.')}>Solo probar la conexión</button>}
+        </div>
       </div>
     </div>
   )

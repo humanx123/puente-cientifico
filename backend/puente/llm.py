@@ -84,9 +84,14 @@ def _asegurar_freellmapi(cfg: dict) -> None:
     with _arranque_lock:
         if freellmapi.responde(url, timeout=1.5)[0]:
             return
-        if not freellmapi.arrancar(cfg.get("freellmapi_ruta"), url):
-            raise LLMError("FreeLLMAPI no está corriendo y no pude iniciarlo. Revisa su carpeta en Ajustes "
-                           "o arráncalo con: node server/dist/index.js", fatal=True)
+        nueva = freellmapi.arrancar(cfg.get("freellmapi_ruta"), url)
+        if not nueva:
+            raise LLMError("FreeLLMAPI no está corriendo y no pude iniciarlo. Ábrelo desde el menú Inicio "
+                           "o instálalo desde Ajustes → Traducción e IA.", fatal=True)
+        if nueva != url:
+            from .config import save_settings
+            save_settings({"traduccion": {"freellmapi_url": nueva}})
+            cfg["freellmapi_url"] = nueva
 
 
 def listar_modelos(cfg: dict | None = None) -> list[str]:

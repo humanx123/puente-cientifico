@@ -26,16 +26,24 @@ news.sembrar()
 
 
 def _configurar_freellmapi() -> None:
-    """Primer arranque: si FreeLLMAPI está instalado en este equipo, importa su clave unificada."""
+    """Primer arranque: si FreeLLMAPI está en este equipo, apunta a él e importa su clave unificada."""
     t = load_settings()["traduccion"]
-    if t["proveedor"] == "freellmapi" and not t.get("freellmapi_clave"):
-        try:
-            save_settings({"traduccion": {"freellmapi_clave": freellmapi.leer_clave(t.get("freellmapi_ruta"))}})
-        except Exception:
-            pass  # sin instalación local: el usuario pega la clave o cambia la URL en Ajustes
+    if t["proveedor"] != "freellmapi" or t.get("freellmapi_clave"):
+        return
+    try:
+        save_settings({"traduccion": {"freellmapi_clave": freellmapi.leer_clave(t.get("freellmapi_ruta"))}})
+        return
+    except Exception:
+        pass
+    try:  # app de escritorio de FreeLLMAPI ya encendida: su sesión local da la clave sin contraseña
+        url = freellmapi.detectar()
+        if url:
+            save_settings({"traduccion": {"freellmapi_url": url, "freellmapi_clave": freellmapi.clave_por_api(url)}})
+    except Exception:
+        pass  # sin instalación local: el usuario la instala o conecta otro equipo desde Ajustes
 
 
-_configurar_freellmapi()
+threading.Thread(target=_configurar_freellmapi, daemon=True).start()
 
 ERRORES_USUARIO = (library.LibraryError, translate.TranslateError, literature.LitError, llm.LLMError, ValueError)
 
@@ -441,18 +449,54 @@ def fl_estado():
 
 @app.post("/api/freellmapi/importar-clave")
 def fl_importar(datos: dict = Body(default={})):
-    ruta = datos.get("ruta") or load_settings()["traduccion"].get("freellmapi_ruta")
-    clave = freellmapi.leer_clave(ruta)
-    save_settings({"traduccion": {"freellmapi_clave": clave, "proveedor": "freellmapi"}})
+    """Toma la clave de la instalación de este equipo: base local o sesión de la app de escritorio."""
+    t = load_settings()["traduccion"]
+    try:
+        cambios = {"freellmapi_clave": freellmapi.leer_clave(datos.get("ruta") or t.get("freellmapi_ruta"))}
+    except freellmapi.FreeLLMError:
+        url = t["freellmapi_url"] if freellmapi.responde(t["freellmapi_url"], timeout=2)[0] else freellmapi.detectar()
+        if not url:
+            raise
+        cambios = {"freellmapi_url": url, "freellmapi_clave": freellmapi.clave_por_api(url)}
+    save_settings({"traduccion": {**cambios, "proveedor": "freellmapi"}})
     return freellmapi.estado(llm.config_activa("traduccion"))
+
+
+@app.post("/api/freellmapi/sesion")
+def fl_sesion(datos: dict = Body(...)):
+    """Conecta con un FreeLLMAPI (este equipo u otro por IP) e inicia sesión para obtener su clave.
+    El correo y la contraseña solo se reenvían a FreeLLMAPI; se guarda únicamente la clave unificada."""
+    url = (datos.get("url") or load_settings()["traduccion"]["freellmapi_url"]).strip().rstrip("/")
+    if not url.startswith(("http://", "https://")):
+        url = "http://" + url
+    if not url.endswith("/v1"):
+        url += "/v1"
+    correo = (datos.get("correo") or "").strip()
+    cambios = {"proveedor": "freellmapi", "freellmapi_url": url}
+    if correo or freellmapi.permite_sesion_local(url):
+        cambios["freellmapi_clave"] = freellmapi.clave_por_api(url, correo, datos.get("clave") or "",
+                                                               (datos.get("codigo") or "").strip(), bool(datos.get("crear")))
+    elif not freellmapi.responde(url, timeout=4)[0]:
+        raise HTTPException(400, f"FreeLLMAPI no responde en {url}. Revisa la IP, el puerto y que acepte conexiones de la red.")
+    save_settings({"traduccion": cambios})
+    return freellmapi.estado(llm.config_activa("traduccion"))
+
+
+@app.post("/api/freellmapi/instalar")
+def fl_instalar():
+    return freellmapi.instalar(save_settings)
 
 
 @app.post("/api/freellmapi/arrancar")
 def fl_arrancar():
     cfg = llm.config_activa("traduccion")
-    if not freellmapi.responde(cfg["freellmapi_url"])[0] and not freellmapi.arrancar(cfg.get("freellmapi_ruta"), cfg["freellmapi_url"]):
-        raise HTTPException(400, "No pude iniciar FreeLLMAPI. Comprueba la carpeta de instalación y que Node.js esté instalado.")
-    return freellmapi.estado(cfg)
+    if not freellmapi.responde(cfg["freellmapi_url"])[0]:
+        url = freellmapi.arrancar(cfg.get("freellmapi_ruta"), cfg["freellmapi_url"])
+        if not url:
+            raise HTTPException(400, "No pude iniciar FreeLLMAPI. Si no está instalado en este equipo, usa «Instalar FreeLLMAPI».")
+        if url != cfg["freellmapi_url"]:
+            save_settings({"traduccion": {"freellmapi_url": url}})
+    return freellmapi.estado(llm.config_activa("traduccion"))
 
 
 @app.post("/api/traducir")

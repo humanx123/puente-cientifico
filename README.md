@@ -56,7 +56,7 @@ Traduce artículos científicos conservando el diseño original del documento:
 - **Modelos de IA:**
   - **Ollama (local):** traducción privada sin enviar datos a Internet
   - **APIs compatibles con OpenAI:** GPT-4, Claude u otros proveedores
-  - **FreeLLMAPI:** proxy local que agrega claves gratuitas de múltiples proveedores
+  - **FreeLLMAPI:** proxy local que agrega claves gratuitas de múltiples proveedores. Si no está en el equipo, Ajustes lo instala con un botón (app de escritorio oficial, verificada por SHA-256); también se puede conectar a otro equipo por su IP e iniciar sesión con el correo de su panel (solo se guarda la clave unificada)
 - **Control granular:**
   - Traduce rangos de páginas específicos (`1-5, 8, 12-15`)
   - Reintenta párrafos individuales que no quedaron bien
