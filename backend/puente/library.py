@@ -213,7 +213,7 @@ def listar(vista: str = "todos", carpeta_id: int | None = None, q: str = "", ord
 
 
 def actualizar(doc_id: int, campos: dict) -> dict:
-    permitidos = {"titulo", "autores", "anio", "doi", "carpeta_id", "favorito", "pagina_actual"}
+    permitidos = {"titulo", "autores", "anio", "doi", "archivo_original", "carpeta_id", "favorito", "pagina_actual"}
     sets = {k: v for k, v in campos.items() if k in permitidos}
     if sets:
         with db.tx() as c:

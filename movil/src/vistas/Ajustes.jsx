@@ -142,6 +142,10 @@ function MotorPc({ a, set, guardar, avisar }) {
     <div className="caja">
       <div className="caja-cab"><span><Server size={16} /> FreeLLMAPI en el PC</span></div>
       <div className="caja-cuerpo col">
+        <label className="campo"><span>Claves DeepL para rotación</span>
+          <textarea className="entrada mono" rows={Math.max(2, Math.min(6, claves.length + 1))} value={claves.join('\n')} onChange={(e) => setClaves(e.target.value.split(/\r?\n/))} placeholder="Una clave por línea" />
+          <small className="tenue">Si una agota cuota o falla, se intenta la siguiente.</small>
+        </label>
         <p className="tenue">
           {nativo()
             ? 'Escribe la IP del PC donde corre FreeLLMAPI (misma Wi-Fi) o búscalo automáticamente. En el PC, activa «Permitir acceso LAN (0.0.0.0)» en el icono de FreeLLMAPI de la bandeja.'
@@ -549,16 +553,18 @@ function MotorIntegrado({ a, set, guardar, avisar }) {
 // ------------------------------------------------------------------ DeepL
 
 function AjustesDeepl({ a, set, guardar, avisar }) {
-  const d = a.deepl || { clave: '', uso: 'revisar' }
+  const d = a.deepl || { clave: '', claves: [], uso: 'revisar' }
   const [ver, setVer] = useState(false)
   const [uso, setUso] = useState(null)
   const [probando, setProbando] = useState(false)
+  const claves = Array.isArray(d.claves) && d.claves.length ? d.claves : (d.clave ? [d.clave] : [''])
   const setD = (k, v) => set('deepl', { ...d, [k]: v })
+  const setClaves = (v) => set('deepl', { ...d, claves: v, clave: v[0] || '' })
   const probar = async () => {
-    if (!d.clave.trim()) return avisar('Pega tu clave de la API de DeepL.', 'error')
+    if (!claves.some((x) => x.trim())) return avisar('Pega al menos una clave de la API de DeepL.', 'error')
     setProbando(true)
     try {
-      const u = await cuotaDeepl(d.clave)
+      const u = await cuotaDeepl(claves)
       setUso(u)
       guardar(a, `DeepL conectado: ${u.usados.toLocaleString()} de ${u.limite.toLocaleString()} caracteres usados este mes.`)
     } catch (e) { avisar(e.message, 'error', 8000) } finally { setProbando(false) }
@@ -570,7 +576,7 @@ function AjustesDeepl({ a, set, guardar, avisar }) {
         <p className="tenue">DeepL traduce el texto y la IA lo revisa con tu glosario y el contexto de las páginas vecinas. El plan gratuito de la API de DeepL da 500 000 caracteres al mes.{!nativo() && ' DeepL no admite llamadas desde el navegador: funciona en la app Android.'}</p>
         <label className="campo"><span>Clave de la API de DeepL</span>
           <div className="fila nowrap">
-            <input className="entrada" type={ver ? 'text' : 'password'} autoComplete="off" value={d.clave || ''} onChange={(e) => setD('clave', e.target.value)} placeholder="xxxxxxxx-xxxx-…:fx" />
+            <input className="entrada" type={ver ? 'text' : 'password'} autoComplete="off" value={claves[0] || ''} onChange={(e) => setClaves([e.target.value, ...claves.slice(1)])} placeholder="xxxxxxxx-xxxx-…:fx" />
             <button className="btn chico" aria-label={ver ? 'Ocultar' : 'Mostrar'} onClick={() => setVer(!ver)}>{ver ? <EyeOff size={14} /> : <Eye size={14} />}</button>
           </div>
         </label>

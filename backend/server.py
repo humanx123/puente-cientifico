@@ -219,6 +219,14 @@ async def subir(archivos: list[UploadFile] = File(...), carpeta: int | None = No
                 shutil.copyfileobj(a.file, f)
             try:
                 d = library.import_pdf(tmp, carpeta_id=carpeta)
+                # Conserva el libro original; el PDF de library es la copia interna de lectura/indexación.
+                if sufijo != ".pdf":
+                    originales = library.LIBRARY_DIR / "originales"
+                    originales.mkdir(parents=True, exist_ok=True)
+                    original = originales / f"{d['id']}{sufijo}"
+                    shutil.copyfile(tmp, original)
+                    library.actualizar(d["id"], {"archivo_original": str(original)})
+                    d = library.get(d["id"])
                 if not d.get("titulo") or d["titulo"] == tmp.stem:
                     d = library.actualizar(d["id"], {"titulo": Path(a.filename).stem})
                 enriquecer(d)

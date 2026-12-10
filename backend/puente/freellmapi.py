@@ -89,11 +89,30 @@ def _es_local(url: str) -> bool:
     return any(h in url for h in ("127.0.0.1", "localhost", "[::1]"))
 
 
+def _proxy_para(url: str) -> dict:
+    """Usa el mismo Tor configurado para traducción en conexiones remotas."""
+    if _es_local(url):
+        return SIN_PROXY
+    try:
+        from .config import load_settings
+        modo = (load_settings().get("traduccion") or {}).get("proxy_modo", "directo")
+        if modo == "tor":
+            from . import tunel
+            tunel.esperar_listo()
+            puerto = tunel.estado().get("puerto")
+            if puerto:
+                proxy = f"socks5h://127.0.0.1:{puerto}"
+                return {"http": proxy, "https": proxy}
+    except Exception:
+        pass
+    return SIN_PROXY
+
+
 def responde(url: str, clave: str = "", timeout: float = 3) -> tuple[bool, int | None]:
     """(servidor vivo, código HTTP de /models). 401 = vivo pero falta o falla la clave."""
     try:
         h = {"Authorization": f"Bearer {clave}"} if clave else {}
-        r = requests.get(url.rstrip("/") + "/models", headers=h, timeout=timeout, proxies=SIN_PROXY)
+        r = requests.get(url.rstrip("/") + "/models", headers=h, timeout=timeout, proxies=_proxy_para(url))
         return True, r.status_code
     except requests.RequestException:
         return False, None
@@ -101,7 +120,7 @@ def responde(url: str, clave: str = "", timeout: float = 3) -> tuple[bool, int |
 
 def _auth_estado(url: str, timeout: float = 4) -> dict | None:
     try:
-        r = requests.get(_panel(url) + "/api/auth/status", timeout=timeout, proxies=SIN_PROXY)
+        r = requests.get(_panel(url) + "/api/auth/status", timeout=timeout, proxies=_proxy_para(url))
         return r.json() if r.ok else None
     except (requests.RequestException, ValueError):
         return None
@@ -169,6 +188,7 @@ def clave_por_api(url: str, correo: str = "", clave: str = "", codigo: str = "",
         raise FreeLLMError(f"FreeLLMAPI no responde en {panel}. Revisa la IP y el puerto, y que esté encendido.")
     s = requests.Session()
     s.trust_env = False
+    s.proxies.update(_proxy_para(url))
     escritorio = False
     try:
         if correo:

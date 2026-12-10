@@ -32,7 +32,13 @@ def _session(cfg: dict) -> requests.Session:
     modo = cfg.get("proxy_modo", "sistema")
     base = _base(cfg)
     local = "127.0.0.1" in base or "localhost" in base  # lo local nunca pasa por proxy
-    if modo == "directo" or local:
+    if modo == "tor" and not local:
+        from . import tunel
+        tunel.esperar_listo()
+        proxy = f"socks5h://127.0.0.1:{tunel.estado().get('puerto')}"
+        s.trust_env = False
+        s.proxies = {"http": proxy, "https": proxy}
+    elif modo == "directo" or local:
         s.trust_env = False
         s.proxies = {}
     elif modo == "manual" and cfg.get("proxy_url"):

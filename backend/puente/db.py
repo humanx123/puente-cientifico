@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS documentos (
     anio INTEGER,
     doi TEXT,
     archivo TEXT NOT NULL,
+    archivo_original TEXT,
     sha256 TEXT NOT NULL UNIQUE,
     paginas INTEGER DEFAULT 0,
     tamano INTEGER DEFAULT 0,
@@ -147,6 +148,9 @@ def init() -> None:
         columnas = {r[1] for r in conn.execute("PRAGMA table_info(carpetas)").fetchall()}
         if "padre_id" not in columnas:
             conn.execute("ALTER TABLE carpetas ADD COLUMN padre_id INTEGER REFERENCES carpetas(id) ON DELETE SET NULL")
+        columnas_doc = {r[1] for r in conn.execute("PRAGMA table_info(documentos)").fetchall()}
+        if "archivo_original" not in columnas_doc:
+            conn.execute("ALTER TABLE documentos ADD COLUMN archivo_original TEXT")
         conn.commit()
         conn.close()
         _initialized = True

@@ -108,6 +108,7 @@ export default function Ajustes({ ajustes, setAjustes, estado, onNueva }) {
                 <Campo etiqueta={`Temperatura · ${t.temperatura}`} ayuda="Más baja = traducción más literal y estable."><input type="range" min="0" max="1" step="0.05" value={t.temperatura} onChange={(e) => set('traduccion', 'temperatura', Number(e.target.value))} /></Campo>
                 <Campo etiqueta="Red para el proveedor de IA">
                   <select className="entrada" value={t.proxy_modo} onChange={(e) => set('traduccion', 'proxy_modo', e.target.value)}>
+                    <option value="tor">Tor integrado</option>
                     <option value="sistema">Proxy del sistema</option><option value="directo">Conexión directa</option><option value="manual">Proxy HTTP manual</option>
                   </select>
                 </Campo>

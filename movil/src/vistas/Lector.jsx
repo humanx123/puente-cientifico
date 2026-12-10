@@ -92,7 +92,9 @@ export default function Lector({ doc: sel, cfg, glosario, irA }) {
         setPdf(abierto); setPag(Math.min(d.pagina || 1, abierto.numPages)); setTrad(null)
       } catch (e) { avisar(e.message, 'error') }
     })()
-    return () => { vivo = false; cancelar.current?.abort(); abierto?.destroy() }
+    // Cambiar de sección no cancela la traducción: el motor guarda cada página en IndexedDB.
+    // Solo se cierra el visor; el trabajo continúa y se reanuda desde las páginas ya guardadas.
+    return () => { vivo = false; abierto?.destroy() }
   }, [sel?.id, sel?.t]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

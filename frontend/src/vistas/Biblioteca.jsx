@@ -125,6 +125,7 @@ export default function Biblioteca({ abrirDoc, version, refrescar, irA }) {
       { texto: 'Borrar para siempre', icono: <X size={15} />, peligro: true, accion: () => confirm('¿Borrar definitivamente este documento, sus traducciones y notas?') && accion(() => api.del(`/api/documentos/${d.id}`), 'Borrado.') },
     ] : [
       { texto: 'Abrir', icono: <BookOpen size={15} />, accion: () => abrirDoc(d.id) },
+      ...(d.archivo_original ? [{ texto: `Descargar original (${d.archivo_original.split('.').pop().toUpperCase()})`, icono: <FilePlus2 size={15} />, accion: () => { window.open(`/api/archivo?ruta=${encodeURIComponent(d.archivo_original)}`, '_blank') } }] : []),
       { texto: d.favorito ? 'Quitar de favoritos' : 'Marcar favorito', icono: <Star size={15} />, accion: () => accion(() => api.patch(`/api/documentos/${d.id}`, { favorito: d.favorito ? 0 : 1 })) },
       { texto: 'Editar datos', icono: <Pencil size={15} />, accion: () => setEditar({ ...d }) },
       '-',

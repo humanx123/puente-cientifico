@@ -441,7 +441,7 @@ export function promptFusion(parrafos, candidatas, idioma, glosario = [], contex
 export const combinando = (cfg) => cfg.modo === 'integrado' && cfg.combinar !== false && proveedoresActivos(cfg).length > 1
 
 /** DeepL activado: «revisar» (DeepL traduce y la IA revisa o combina), «solo» (solo DeepL) o «no». */
-export const usoDeepl = (cfg) => (cfg.deepl?.clave ? cfg.deepl.uso || 'revisar' : 'no')
+export const usoDeepl = (cfg) => ((cfg.deepl?.claves?.length || cfg.deepl?.clave) ? cfg.deepl.uso || 'revisar' : 'no')
 
 /** Si faltan párrafos en la respuesta, los vuelve a pedir una vez (validación 1:1, como translate-book). */
 async function completar(cfg, grupo, leidos, { idioma, glosario, signal, alAvisar, contexto }) {
@@ -474,7 +474,7 @@ async function traducirLote(cfg, grupo, { idioma, glosario, signal, alAvisar = (
     try {
       const { traducirDeepl } = await import('./deepl.js')
       alAvisar('Traduciendo con DeepL…')
-      deepl = await traducirDeepl(cfg.deepl.clave, grupo, idioma, { contexto: [contexto?.antes, contexto?.despues].filter(Boolean).join('\n') })
+      deepl = await traducirDeepl(cfg.deepl.claves?.length ? cfg.deepl.claves : cfg.deepl.clave, grupo, idioma, { contexto: [contexto?.antes, contexto?.despues].filter(Boolean).join('\n') })
       if (usoDeepl(cfg) === 'solo') return deepl
       candidatas.push(deepl)
       alAvisar('DeepL listo; la IA revisa la traducción…')
