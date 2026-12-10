@@ -185,9 +185,15 @@ Descarga `PuenteCientifico-Setup-<versión>.exe` desde [Releases](https://github
 
 ## Versión web y Android (FreeLLMAPI)
 
-Además de la app de escritorio hay una versión ligera para el navegador y para Android (carpeta `movil/`). Usa **FreeLLMAPI** como motor de IA: traduce página a página con glosario, resume y responde preguntas sobre el PDF. La literatura sale de OpenAlex (acceso abierto). Los PDF, traducciones y ajustes se guardan solo en el dispositivo.
+Además de la app de escritorio hay una versión ligera para el navegador y para Android (carpeta `movil/`). Usa **FreeLLMAPI** como motor de IA: traduce página a página con glosario, resume y responde preguntas sobre el PDF. Los PDF, traducciones y ajustes se guardan solo en el dispositivo.
 
-- **Android:** descarga `PuenteCientifico-movil-<versión>.apk` desde [Releases](https://github.com/humanx123/puente-cientifico/releases/latest). Para conectar con FreeLLMAPI en tu PC: en el icono de FreeLLMAPI de la bandeja activa **«Permitir acceso LAN (0.0.0.0)»**. Luego escribe en la app la IP del PC (`ipconfig` → «Dirección IPv4»; puerto 31415) y la clave unificada, o pulsa «Obtener clave con mi cuenta». El teléfono y el PC deben estar en la misma Wi-Fi.
+Guía con capturas: **[Configurar FreeLLMAPI](https://humanx123.github.io/puente-cientifico/guia-freellmapi.html)**.
+
+- **Motor de IA:** FreeLLMAPI no se puede instalar dentro de Android (es un servidor de escritorio). La app ofrece dos modos: *FreeLLMAPI en el PC* (búsqueda automática en la Wi-Fi y administración remota de sus proveedores y claves con la cuenta del panel; la contraseña no se guarda) o *Motor integrado* (el teléfono usa directamente proveedores gratuitos con tus claves, con respaldo automático; Pollinations funciona sin clave).
+- **Búsqueda de artículos:** OpenAlex, Crossref, Europe PMC, PubMed, arXiv, DOAJ, Zenodo y Open Library, por separado o todas a la vez; filtros por título, autor, año y tipo de archivo; búsqueda con IA (describe lo que buscas en lenguaje natural).
+- **Literatura (solo Android):** LibGen, Z-Library (sesión opcional) y descarga directa por DOI, PMID, URL o título (acceso abierto primero y luego Sci-Hub), con Tor a través de Orbot. Espejos y Tor en Ajustes → Literatura.
+
+- **Android:** descarga [`PuenteCientifico-movil-1.1.0.apk`](https://github.com/humanx123/puente-cientifico/releases/download/movil-v1.1.0/PuenteCientifico-movil-1.1.0.apk) (o la última versión en [Releases](https://github.com/humanx123/puente-cientifico/releases)). Para conectar con FreeLLMAPI en tu PC: en el icono de FreeLLMAPI de la bandeja activa **«Permitir acceso LAN (0.0.0.0)»**. Luego escribe en la app la IP del PC (`ipconfig` → «Dirección IPv4»; puerto 31415) y la clave unificada, o pulsa «Obtener clave con mi cuenta». El teléfono y el PC deben estar en la misma Wi-Fi.
 - **Web:** https://humanx123.github.io/puente-cientifico/app/ — para usarla con FreeLLMAPI en el mismo PC, autoriza la página una vez y reinicia FreeLLMAPI:
 
   ```powershell

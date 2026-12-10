@@ -32,3 +32,34 @@ test('el glosario entra en el prompt', () => {
   assert.match(m[1].content, /gut microbiota → microbiota intestinal/)
   assert.match(m[1].content, /\[1\] gut microbiota matters/)
 })
+
+test('leerJson tolera texto y bloques de código', async () => {
+  const { leerJson } = await import('../src/motor.js')
+  assert.deepEqual(leerJson('Claro:\n```json\n{"a": "x}y", "b": [1, {"c": 2}]}\n```'), { a: 'x}y', b: [1, { c: 2 }] })
+  assert.equal(leerJson('sin json'), null)
+})
+
+test('motor integrado: solo cuenta proveedores con clave (o sin clave necesaria)', async () => {
+  const { proveedoresActivos, motorListo } = await import('../src/motor.js')
+  const cfg = { modo: 'integrado', proveedores: [{ id: 'groq', clave: '' }, { id: 'gemini', clave: 'k' }, { id: 'pollinations', activo: false }, { id: 'pollinations' }] }
+  assert.deepEqual(proveedoresActivos(cfg).map((p) => p.id), ['gemini']) // Pollinations sin clave: solo en la app (fuera de ella pide CAPTCHA)
+  assert.equal(motorListo(cfg), true)
+  assert.deepEqual(proveedoresActivos({ proveedores: [{ id: 'pollinations', clave: 'k' }] }).map((p) => p.id), ['pollinations'])
+  assert.equal(motorListo({ modo: 'integrado', proveedores: [{ id: 'groq' }] }), false)
+  assert.equal(motorListo({ modo: 'pc', url: '' }), false)
+})
+
+test('búsqueda IA: plan saneado y síntesis renumerada', async () => {
+  const { leerPlan, leerOrden, renumerar } = await import('../src/busquedaIA.js')
+  const p = leerPlan('{"consulta":"gut microbiota","desde":2024,"hasta":2019,"tipo":"novela","fuentes":["OpenAlex","inventada"],"soloPdf":true}', 'x')
+  assert.equal(p.desde, 2019); assert.equal(p.hasta, 2024); assert.equal(p.tipo, ''); assert.deepEqual(p.fuentes, ['openalex']); assert.equal(p.soloPdf, true)
+  const o = leerOrden('{"sintesis":"s","orden":[{"n":3,"motivo":"a"},{"n":3},{"n":99},{"n":1}]}', 5)
+  assert.deepEqual(o.orden.map((x) => x.n), [2, 0])
+  assert.equal(renumerar('Ver [3] y [1, 4].', o.orden), 'Ver [1] y [2].')
+})
+
+test('fusionar quita duplicados por DOI y combina PDF', async () => {
+  const { fusionar } = await import('../src/fuentes.js')
+  const r = fusionar([[{ id: 'a', fuente: 'openalex', doi: '10.1/X', titulo: 'T', pdf: '' }], [{ id: 'b', fuente: 'crossref', doi: '10.1/x', titulo: 'T', pdf: 'p.pdf' }, { id: 'c', fuente: 'crossref', titulo: 'Otro' }]])
+  assert.equal(r.length, 2); assert.equal(r[0].pdf, 'p.pdf'); assert.deepEqual(r[0].fuentes, ['openalex', 'crossref'])
+})

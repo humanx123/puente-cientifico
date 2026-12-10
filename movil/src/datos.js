@@ -66,6 +66,8 @@ export function guardarPref(k, v) {
 }
 
 export const AJUSTES_INICIALES = {
+  modo: 'pc', // 'pc' = FreeLLMAPI en el PC · 'integrado' = proveedores directos desde el teléfono
+  proveedores: [{ id: 'pollinations', activo: true }, { id: 'groq', activo: true, clave: '' }, { id: 'gemini', activo: true, clave: '' }, { id: 'openrouter', activo: true, clave: '' }],
   url: import.meta.env?.DEV ? '/freellmapi' : '',
   clave: '',
   modelo: 'auto',

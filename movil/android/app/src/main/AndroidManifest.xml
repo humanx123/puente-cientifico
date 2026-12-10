@@ -39,4 +39,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Para saber si Orbot (Tor) está instalado -->
+    <queries>
+        <package android:name="org.torproject.android" />
+    </queries>
 </manifest>

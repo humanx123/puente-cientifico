@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configurar FreeLLMAPI · Puente Científico</title>
+<meta name="description" content="Guía con capturas para conectar Puente Científico (Android y web) con FreeLLMAPI o usar el motor integrado.">
+<link rel="icon" href="app/icono.svg">
+<style>
+  :root { --papel:#f2f0e9; --tinta:#0a0a0a; --senal:#ff3d00; --gris:#5c5a55; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--papel); color:var(--tinta); font:17px/1.6 'Segoe UI', system-ui, sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:40px 20px 64px; }
+  a { color:var(--tinta); }
+  .eti { font:13px Consolas, monospace; color:var(--senal); text-transform:uppercase; }
+  h1 { font:900 clamp(34px,7vw,60px)/.95 'Arial Black', 'Segoe UI', sans-serif; text-transform:uppercase; letter-spacing:-.03em; margin:8px 0 16px; }
+  h2 { font:900 24px 'Arial Black', sans-serif; text-transform:uppercase; margin:48px 0 8px; border-top:3px solid var(--tinta); padding-top:18px; }
+  .aviso { border:3px solid var(--tinta); background:#fff; box-shadow:6px 6px 0 var(--tinta); padding:16px 18px; margin:24px 0; }
+  .paso { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:28px; align-items:start; margin:28px 0; }
+  .paso.sin-img { grid-template-columns:1fr; }
+  .num { display:inline-block; background:var(--senal); color:#fff; font:900 15px 'Arial Black', sans-serif; padding:2px 10px; margin-right:8px; }
+  .paso h3 { margin:0 0 8px; font-size:19px; }
+  .paso p, .paso li { margin:0 0 8px; }
+  figure { margin:0; }
+  figure img { width:100%; height:auto; border:3px solid var(--tinta); box-shadow:6px 6px 0 var(--tinta); background:#fff; display:block; }
+  figcaption { font-size:13px; color:var(--gris); margin-top:10px; }
+  code, pre { font:13px Consolas, monospace; }
+  pre { background:var(--tinta); color:var(--papel); padding:12px; white-space:pre-wrap; word-break:break-all; }
+  kbd { font:13px Consolas, monospace; border:2px solid var(--tinta); padding:0 5px; background:#fff; }
+  .galeria { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:22px; margin-top:20px; }
+  footer { margin-top:56px; font-size:14px; }
+  @media (max-width:700px) { .paso { grid-template-columns:1fr; } figure { max-width:340px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="eti">// <a href="./" style="color:inherit">Puente Científico</a> · guía</div>
+  <h1>Configurar<br>FreeLLMAPI</h1>
+  <p>La traducción, el asistente y la búsqueda con IA necesitan un motor de IA. Puente Científico usa <b>FreeLLMAPI</b>, que reúne varios proveedores gratuitos (Groq, Gemini, OpenRouter…) detrás de una sola clave y cambia de uno a otro si alguno falla.</p>
+
+  <div class="aviso"><b>¿Se puede instalar FreeLLMAPI dentro del teléfono?</b> No. Es un servidor de escritorio (Node.js, base de datos y panel web). En Android tienes dos opciones:
+    <ul>
+      <li><b>FreeLLMAPI en el PC</b>: el teléfono lo usa por la Wi-Fi y además puede <b>configurarlo a distancia</b>.</li>
+      <li><b>Motor integrado</b>: el teléfono habla directamente con los proveedores gratuitos usando tus claves, con el mismo respaldo automático. No necesita PC.</li>
+    </ul>
+  </div>
+
+  <h2>A · FreeLLMAPI en el PC</h2>
+
+  <div class="paso sin-img">
+    <div>
+      <h3><span class="num">1</span>Instala FreeLLMAPI en el PC</h3>
+      <p>Abre la app de Windows de Puente Científico → <b>Ajustes</b> → <b>Motor de IA</b> y pulsa <b>«Instalar FreeLLMAPI»</b>. La app descarga, verifica e instala FreeLLMAPI sin más preguntas. Al terminar aparece su icono en la bandeja del sistema (junto al reloj).</p>
+      <p>La primera vez, abre su panel (<code>http://localhost:31415</code>), crea tu cuenta y añade al menos una clave de proveedor. Copia la <b>clave unificada</b> (empieza por <code>freellmapi-</code>).</p>
+    </div>
+  </div>
+
+  <div class="paso sin-img">
+    <div>
+      <h3><span class="num">2</span>Permite el acceso desde la Wi-Fi</h3>
+      <p>Clic derecho en el icono de FreeLLMAPI de la bandeja → activa <b>«Permitir acceso LAN (0.0.0.0)»</b>. Si Windows pregunta por el firewall, permite el acceso en <b>redes privadas</b>.</p>
+      <p>Para conocer la IP del PC: abre PowerShell, escribe <kbd>ipconfig</kbd> y busca «Dirección IPv4» (por ejemplo <code>192.168.1.50</code>). El teléfono y el PC deben estar en la misma Wi-Fi.</p>
+    </div>
+  </div>
+
+  <div class="paso">
+    <div>
+      <h3><span class="num">3</span>Conecta el teléfono</h3>
+      <p>En la app Android ve a <b>Ajustes</b> → <b>Motor de IA</b> → <b>FreeLLMAPI en el PC</b>.</p>
+      <ul>
+        <li>Pulsa <b>Buscar</b>: la app recorre tu red y rellena la IP sola. También puedes escribirla.</li>
+        <li>Pega la clave unificada <code>freellmapi-…</code>, o pulsa <b>«Obtener clave con mi cuenta»</b> y entra con el correo y la contraseña del panel.</li>
+        <li>Pulsa <b>«Probar y guardar»</b>. Si responde, ya está.</li>
+      </ul>
+    </div>
+    <figure><img src="guia/01-ajustes-pc.png" alt="Ajustes de la app Android con FreeLLMAPI en el PC, botón Buscar, IP y clave unificada" loading="lazy" width="480" height="911"><figcaption>Ajustes → Motor de IA → FreeLLMAPI en el PC.</figcaption></figure>
+  </div>
+
+  <div class="paso">
+    <div>
+      <h3><span class="num">4</span>Configura FreeLLMAPI desde el teléfono</h3>
+      <p>Pulsa <b>«Configurar FreeLLMAPI»</b> y entra con tu cuenta del panel. Desde ahí puedes ver los proveedores, añadir o quitar claves (se guardan cifradas en el PC) y enviar al PC las claves que tengas en el motor integrado.</p>
+      <p>Si es la primera vez y aún no tienes cuenta, marca <b>«Es la primera vez: crear la cuenta»</b>. Si FreeLLMAPI pide un código de configuración, lo muestra al arrancar en el PC.</p>
+      <p>La contraseña no se guarda en el teléfono y la sesión se cierra al salir.</p>
+    </div>
+    <figure><img src="guia/02-configurar.png" alt="Diálogo Configurar FreeLLMAPI del PC con correo y contraseña" loading="lazy" width="480" height="720"><figcaption>Administración remota del FreeLLMAPI del PC.</figcaption></figure>
+  </div>
+
+  <h2>B · Motor integrado (sin PC)</h2>
+  <div class="paso">
+    <div>
+      <h3><span class="num">1</span>Elige «Motor integrado»</h3>
+      <p>En <b>Ajustes</b> → <b>Motor de IA</b> toca <b>Motor integrado</b>. Los proveedores se prueban en el orden de la lista; si uno falla (límite, saturación o clave mala) se pasa al siguiente. Cambia el orden con las flechas.</p>
+      <h3 style="margin-top:18px"><span class="num">2</span>Añade claves gratuitas</h3>
+      <p>En cada proveedor pulsa <b>«Obtener clave»</b> (se abre su web), crea la clave, pégala y pulsa <b>«Probar»</b>. <b>Pollinations</b> funciona sin clave en la app Android (una respuesta cada 45 s); con Groq o Gemini es mucho más rápido.</p>
+      <p>Las claves se guardan solo en tu teléfono.</p>
+    </div>
+    <figure><img src="guia/03-motor-integrado.png" alt="Motor integrado con la lista de proveedores Pollinations y Groq" loading="lazy" width="480" height="911"><figcaption>Ajustes → Motor de IA → Motor integrado.</figcaption></figure>
+  </div>
+
+  <h2>C · Versión web</h2>
+  <div class="paso sin-img">
+    <div>
+      <p>La <a href="app/">app web</a> funciona con FreeLLMAPI <b>en el mismo PC</b> (o el motor integrado con claves que admitan el navegador). FreeLLMAPI solo acepta peticiones de páginas autorizadas, así que autoriza esta web una vez en PowerShell y reinicia FreeLLMAPI desde la bandeja:</p>
+      <pre>[Environment]::SetEnvironmentVariable('DASHBOARD_ORIGINS', 'https://humanx123.github.io', 'User')</pre>
+      <p>Luego, en la app web: <b>Ajustes</b> → <b>FreeLLMAPI en el PC</b> → IP <code>localhost</code> → clave unificada → <b>Probar y guardar</b>.</p>
+    </div>
+  </div>
+
+  <h2>Literatura en la app Android</h2>
+  <p>Además de la búsqueda de artículos (con filtros por fuente, título, autor, año y tipo de archivo, y búsqueda con IA), la app Android incluye los mismos motores que la app de Windows: <b>LibGen</b>, <b>Z-Library</b> y <b>Directa</b> (DOI, PMID, URL o título → PDF de acceso abierto o Sci-Hub), con <b>Tor</b> a través de <a href="https://play.google.com/store/apps/details?id=org.torproject.android">Orbot</a>. Activa Tor con el botón de la cabecera o en <b>Ajustes</b> → <b>Literatura</b>, donde también se cambian los espejos y se inicia la sesión opcional de Z-Library.</p>
+  <div class="galeria">
+    <figure><img src="guia/04-libgen-tor.png" alt="Resultados de LibGen por Tor" loading="lazy" width="480" height="924"><figcaption>LibGen por Tor.</figcaption></figure>
+    <figure><img src="guia/05-zlibrary.png" alt="Resultados de Z-Library con portadas" loading="lazy" width="480" height="924"><figcaption>Z-Library.</figcaption></figure>
+    <figure><img src="guia/06-directa.png" alt="Descarga directa de un DOI por Sci-Hub con Tor" loading="lazy" width="480" height="924"><figcaption>Directa: DOI → PDF.</figcaption></figure>
+    <figure><img src="guia/07-ajustes-tor.png" alt="Ajustes de Literatura con Tor, LibGen y Z-Library" loading="lazy" width="480" height="924"><figcaption>Ajustes → Literatura.</figcaption></figure>
+  </div>
+  <p style="font-size:14px;color:var(--gris);margin-top:18px">Usa LibGen, Z-Library y Sci-Hub conforme a la legislación de derechos de autor de tu país. La app prioriza siempre las copias de acceso abierto.</p>
+
+  <footer><a href="./">← Volver a Puente Científico</a> · Código abierto en <a href="https://github.com/humanx123/puente-cientifico">GitHub</a>.</footer>
+</main>
+</body>
+</html>

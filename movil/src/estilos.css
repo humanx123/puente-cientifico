@@ -138,3 +138,41 @@ p { margin: 0; }
 .aviso { pointer-events: auto; padding: 10px 14px; border: 3px solid var(--tinta); background: var(--papel-3); box-shadow: var(--sombra); font-size: 14px; width: 100%; max-width: 480px; }
 .aviso.ok { border-left: 10px solid var(--verde); }
 .aviso.error { border-left: 10px solid var(--rojo); }
+
+/* ---------- búsqueda multifuente ---------- */
+.caja-cab { justify-content: space-between; }
+.chip-btn { font: 700 11.5px var(--mono); padding: 6px 10px; min-height: 34px; border: 2px solid var(--tinta); background: var(--papel-3); color: var(--tinta); cursor: pointer; text-transform: uppercase; }
+.chip-btn.on { background: var(--tinta); color: var(--papel); }
+.chip-btn:disabled { opacity: .45; cursor: default; text-decoration: line-through; }
+.campo .entrada.corta { margin-left: 0; }
+select.entrada { appearance: auto; }
+textarea.entrada { resize: vertical; line-height: 1.4; font-family: inherit; }
+.nota { display: flex; align-items: center; gap: 8px; }
+.obra .num { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; margin-right: 8px; background: var(--senal); color: #fff; font: 700 12px var(--mono); vertical-align: 2px; }
+.motivo { display: flex; gap: 6px; align-items: flex-start; font-size: 13px !important; color: var(--senal); font-weight: 700; }
+.motivo svg { flex: none; margin-top: 2px; }
+.estado-fuentes { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; }
+.estado-fuentes .mal { color: var(--rojo); cursor: help; }
+.mas-resultados summary { cursor: pointer; font-weight: 700; text-transform: uppercase; font-size: 13px; padding: 10px 0; }
+.proveedor { border: 2px solid var(--tinta); padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--papel-2); }
+.proveedor.apagado { opacity: .6; }
+.proveedor-cab { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.proveedor-cab strong { font-size: 14px; }
+.lista-red { display: flex; flex-direction: column; gap: 6px; }
+
+/* Pestañas de Literatura (Artículos · LibGen · Z-Library · Directa) y chip de Tor */
+.pestanas { display: flex; flex-wrap: wrap; border: 2px solid var(--tinta); width: fit-content; max-width: 100%; }
+.pestanas button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--papel-3); padding: 8px 12px; font-weight: 700; font-size: 12.5px; cursor: pointer; min-height: 38px; }
+.pestanas button + button { border-left: 2px solid var(--tinta); }
+.pestanas button.on { background: var(--tinta); color: var(--papel); }
+.fila.entre { justify-content: space-between; align-items: center; }
+.tor-chip { display: inline-flex; align-items: center; gap: 8px; border: 2px solid var(--tinta); background: var(--papel-3); padding: 6px 12px; font-weight: 700; font-size: 12.5px; cursor: pointer; min-height: 36px; }
+.tor-chip .punto { width: 9px; height: 9px; border-radius: 50%; background: #8a877f; }
+.tor-chip.listo .punto { background: #2f9e44; }
+.tor-chip.iniciando .punto { background: #f59f00; }
+.tor-chip.error .punto { background: var(--acento); }
+.libro { display: grid; grid-template-columns: 56px 1fr; gap: 12px; }
+.libro img, .libro .sin-portada { width: 56px; height: 78px; object-fit: cover; border: 2px solid var(--tinta); background: var(--papel-3); }
+.lote-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px dashed var(--linea, #ccc); font-size: 13px; }
+.lote-item .mono { word-break: break-all; }
+.lote-item .ok { color: #2f9e44; } .lote-item .mal { color: var(--acento); }

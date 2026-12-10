@@ -3,6 +3,7 @@ import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { Library, BookOpen, Search, BookA, Settings } from 'lucide-react'
 import { AJUSTES_INICIALES, guardarPref, leerPref } from './datos.js'
+import { motorListo, nombreMotor } from './motor.js'
 import Biblioteca from './vistas/Biblioteca.jsx'
 import Lector from './vistas/Lector.jsx'
 import Literatura from './vistas/Literatura.jsx'
@@ -18,7 +19,7 @@ const VISTAS = [
 ]
 
 export default function App() {
-  const [vista, setVista] = useState(() => (leerPref('ajustes', AJUSTES_INICIALES).url ? 'biblioteca' : 'ajustes'))
+  const [vista, setVista] = useState(() => (motorListo({ ...AJUSTES_INICIALES, ...leerPref('ajustes', {}) }) ? 'biblioteca' : 'ajustes'))
   const [doc, setDoc] = useState(null)
   const [ajustes, setAjustesE] = useState(() => ({ ...AJUSTES_INICIALES, ...leerPref('ajustes', {}) }))
   const [glosario, setGlosarioE] = useState(() => leerPref('glosario', []))
@@ -50,12 +51,12 @@ export default function App() {
             </button>
           )
         })}
-        <div className="nav-pie">v{__VERSION__} · {ajustes.url ? 'FreeLLMAPI' : 'sin motor'}</div>
+        <div className="nav-pie">v{__VERSION__} · {nombreMotor(ajustes)}</div>
       </nav>
       <main className="principal">
         {vista === 'biblioteca' && <Biblioteca abrirDoc={abrirDoc} version={version} irA={setVista} />}
         {vista === 'lector' && <Lector doc={doc} cfg={cfg} glosario={glosario} irA={setVista} />}
-        {vista === 'literatura' && <Literatura cfg={cfg} alAgregar={(id) => { setVersion((x) => x + 1); return id }} abrirDoc={abrirDoc} />}
+        {vista === 'literatura' && <Literatura cfg={cfg} alAgregar={(id) => { setVersion((x) => x + 1); return id }} abrirDoc={abrirDoc} irA={setVista} />}
         {vista === 'glosario' && <Glosario glosario={glosario} setGlosario={setGlosario} />}
         {vista === 'ajustes' && <Ajustes ajustes={ajustes} setAjustes={setAjustes} />}
       </main>

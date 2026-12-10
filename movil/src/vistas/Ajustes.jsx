@@ -1,38 +1,23 @@
-import { useState } from 'react'
-import { Plug, KeyRound, Loader2, RefreshCw, Eye, EyeOff, HelpCircle } from 'lucide-react'
-import { IDIOMAS, avisoNavegador, claveConCuenta, estadoPanel, listarModelos, normalizarUrl } from '../motor.js'
-import { Cabecera, Modal, abrirFuera, useAviso } from '../ui.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { Plug, KeyRound, Loader2, RefreshCw, Eye, EyeOff, HelpCircle, Wifi, Server, Smartphone, ArrowUp, ArrowDown, Trash2, Plus, Send, Check } from 'lucide-react'
+import {
+  CATALOGO, IDIOMAS, agregarClavePanel, avisoNavegador, buscarEnRed, cerrarSesion, claveConCuenta, claveUnificada, conversar, deCatalogo,
+  estadoPanel, iniciarSesion, listarModelos, modelosProveedor, normalizarUrl, proveedoresActivos, proveedoresPanel,
+} from '../motor.js'
+import { Cabecera, Modal, Progreso, abrirFuera, useAviso } from '../ui.jsx'
+import { AJUSTES_LIBROS, ajustesLibros, conectadoZ, cuotaZ, entrarZ, guardarAjustesLibros, salirZ, sesionZ } from '../libros.js'
+import { TorHttp, nativo as esNativo } from '../red.js'
+import { useTor } from './LiteraturaLibros.jsx'
 
 const nativo = () => !!window.Capacitor?.isNativePlatform?.()
 
 export default function Ajustes({ ajustes, setAjustes }) {
   const avisar = useAviso()
   const [a, setA] = useState(ajustes)
-  const [ver, setVer] = useState(false)
-  const [probando, setProbando] = useState(false)
-  const [modelos, setModelos] = useState([])
-  const [cuenta, setCuenta] = useState(false)
   const [ayuda, setAyuda] = useState(false)
   const set = (k, v) => setA((x) => ({ ...x, [k]: v }))
-  const u = normalizarUrl(a.url)
-  const aviso = u ? avisoNavegador(u.panel) : ''
   const cambios = JSON.stringify(a) !== JSON.stringify(ajustes)
-
-  const guardar = (x = a) => { setAjustes(x); avisar('Ajustes guardados.', 'ok') }
-
-  const probar = async () => {
-    if (!u) return avisar('Escribe la IP o la dirección de FreeLLMAPI.', 'error')
-    setProbando(true)
-    try {
-      const m = await listarModelos(a)
-      setModelos(m)
-      guardar()
-      avisar(`Conectado: ${m.length} modelos disponibles.`, 'ok')
-    } catch (e) {
-      const st = await estadoPanel(u.panel)
-      avisar(st && !a.clave ? 'FreeLLMAPI responde, pero falta la clave: pégala u obtenla con tu cuenta.' : e.message, 'error', 9000)
-    } finally { setProbando(false) }
-  }
+  const guardar = (x = a, msg = 'Ajustes guardados.') => { setA(x); setAjustes(x); if (msg) avisar(msg, 'ok') }
 
   return (
     <section className="vista">
@@ -41,40 +26,25 @@ export default function Ajustes({ ajustes, setAjustes }) {
       </Cabecera>
 
       <div className="caja">
-        <div className="caja-cab"><Plug size={16} />Motor de IA: FreeLLMAPI</div>
+        <div className="caja-cab"><span><Plug size={16} /> Motor de IA</span><button className="enlace" style={{ color: 'inherit' }} onClick={() => setAyuda(true)}><HelpCircle size={14} /> Ayuda</button></div>
         <div className="caja-cuerpo col">
-          <p className="tenue">
-            {nativo()
-              ? 'Escribe la IP del PC donde corre FreeLLMAPI (misma Wi-Fi). En la app de FreeLLMAPI del PC activa «Permitir acceso LAN (0.0.0.0)» en el icono de la bandeja.'
-              : 'Dirección de tu FreeLLMAPI. En el mismo PC: localhost:31415. Desde otro equipo, mejor usa la app Android.'}
-            {' '}<button className="enlace" onClick={() => setAyuda(true)}><HelpCircle size={13} /> Ayuda</button>
-          </p>
-          <label className="campo">
-            <span>IP o dirección</span>
-            <input className="entrada mono" value={a.url} onChange={(e) => set('url', e.target.value)} placeholder={nativo() ? '192.168.1.50' : 'localhost:31415'} autoCapitalize="off" autoCorrect="off" inputMode="url" />
-            {u && <small className="tenue mono">{u.api}</small>}
-          </label>
-          {aviso && <div className="nota">{aviso}</div>}
-          <label className="campo">
-            <span>Clave unificada (freellmapi-…)</span>
-            <div className="fila nowrap">
-              <input className="entrada mono" type={ver ? 'text' : 'password'} value={a.clave} onChange={(e) => set('clave', e.target.value.trim())} placeholder="freellmapi-…" autoCapitalize="off" autoComplete="off" />
-              <button className="btn chico" type="button" aria-label={ver ? 'Ocultar clave' : 'Ver clave'} onClick={() => setVer(!ver)}>{ver ? <EyeOff size={14} /> : <Eye size={14} />}</button>
-            </div>
-          </label>
-          <div className="fila">
-            <button className="btn primario" disabled={probando} onClick={probar}>{probando ? <Loader2 size={16} className="girar" /> : <RefreshCw size={16} />}Probar y guardar</button>
-            <button className="btn" onClick={() => setCuenta(true)} disabled={!u}><KeyRound size={16} />Obtener clave con mi cuenta</button>
+          <div className="segmentos">
+            <button className={a.modo !== 'integrado' ? 'on' : ''} onClick={() => guardar({ ...a, modo: 'pc' }, '')}><Server size={13} /> FreeLLMAPI en el PC</button>
+            <button className={a.modo === 'integrado' ? 'on' : ''} onClick={() => guardar({ ...a, modo: 'integrado' }, '')}><Smartphone size={13} /> Motor integrado</button>
           </div>
-          <label className="campo">
-            <span>Modelo</span>
-            <select className="entrada" value={a.modelo} onChange={(e) => set('modelo', e.target.value)}>
-              <option value="auto">auto (FreeLLMAPI elige y cambia si uno falla)</option>
-              {[...new Set([...(a.modelo !== 'auto' ? [a.modelo] : []), ...modelos.filter((m) => m !== 'auto')])].map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
-          </label>
+          <p className="tenue">
+            {a.modo === 'integrado'
+              ? 'El teléfono habla directamente con proveedores gratuitos de IA, sin PC. Como FreeLLMAPI: usa tus claves, rota entre proveedores y cambia de uno a otro si alguno falla o se satura.'
+              : 'Usa el FreeLLMAPI de tu PC por la Wi-Fi. FreeLLMAPI es un servidor de escritorio (Node + base de datos) y no se puede instalar dentro de Android; desde aquí puedes encontrarlo, conectarte y configurarlo.'}
+          </p>
         </div>
       </div>
+
+      {a.modo === 'integrado'
+        ? <MotorIntegrado a={a} set={set} guardar={guardar} avisar={avisar} />
+        : <MotorPc a={a} set={set} guardar={guardar} avisar={avisar} />}
+
+      <AjustesLiteratura />
 
       <div className="caja">
         <div className="caja-cab">Traducción y lectura</div>
@@ -89,7 +59,7 @@ export default function Ajustes({ ajustes, setAjustes }) {
           </label>
           <label className="campo"><span>Tema</span>
             <div className="segmentos">
-              {[['claro', 'Claro'], ['oscuro', 'Oscuro']].map(([k, t]) => <button key={k} className={a.tema === k ? 'on' : ''} onClick={() => { const x = { ...a, tema: k }; setA(x); setAjustes(x) }}>{t}</button>)}
+              {[['claro', 'Claro'], ['oscuro', 'Oscuro']].map(([k, t]) => <button key={k} className={a.tema === k ? 'on' : ''} onClick={() => guardar({ ...a, tema: k }, '')}>{t}</button>)}
             </div>
           </label>
         </div>
@@ -99,61 +69,416 @@ export default function Ajustes({ ajustes, setAjustes }) {
         <div className="caja-cab">Acerca de</div>
         <div className="caja-cuerpo col">
           <p>Puente Científico v{__VERSION__} · versión {nativo() ? 'Android' : 'web'} de la app de escritorio para Windows.</p>
-          <p className="tenue">Tus PDF, traducciones y ajustes se guardan solo en este dispositivo. El texto que traduces o preguntas se envía a tu servidor FreeLLMAPI.</p>
+          <p className="tenue">Tus PDF, traducciones, ajustes y claves se guardan solo en este dispositivo. El texto que traduces o preguntas se envía al motor de IA que elijas: tu FreeLLMAPI o los proveedores del motor integrado.</p>
           <div className="fila">
             <button className="btn chico" onClick={() => abrirFuera('https://github.com/humanx123/puente-cientifico')}>Código en GitHub</button>
-            <button className="btn chico" onClick={() => abrirFuera('https://github.com/humanx123/puente-cientifico/releases/latest')}>Descargas (Windows y Android)</button>
+            <button className="btn chico" onClick={() => abrirFuera('https://github.com/humanx123/puente-cientifico/releases')}>Descargas (Windows y Android)</button>
           </div>
         </div>
       </div>
 
-      {cuenta && <ModalCuenta panel={u.panel} onCerrar={() => setCuenta(false)} onClave={(k) => { const x = { ...a, clave: k }; setA(x); setAjustes(x); setCuenta(false); avisar('Clave obtenida y guardada. Ya puedes traducir.', 'ok', 6000) }} />}
       {ayuda && <Ayuda onCerrar={() => setAyuda(false)} />}
     </section>
   )
 }
 
-function ModalCuenta({ panel, onCerrar, onClave }) {
+// ------------------------------------------------------------------ FreeLLMAPI en el PC
+
+function MotorPc({ a, set, guardar, avisar }) {
+  const [ver, setVer] = useState(false)
+  const [probando, setProbando] = useState(false)
+  const [modelos, setModelos] = useState([])
+  const [cuenta, setCuenta] = useState(false)
+  const [admin, setAdmin] = useState(false)
+  const [red, setRed] = useState(null) // { progreso, encontrados, buscando }
+  const parar = useRef(null)
+  const u = normalizarUrl(a.url)
+  const aviso = u ? avisoNavegador(u.panel) : ''
+
+  const probar = async () => {
+    if (!u) return avisar('Escribe la IP o la dirección de FreeLLMAPI.', 'error')
+    setProbando(true)
+    try {
+      const m = await listarModelos(a)
+      setModelos(m)
+      guardar(a, `Conectado: ${m.length} modelos disponibles.`)
+    } catch (e) {
+      const st = await estadoPanel(u.panel)
+      avisar(st && !a.clave ? 'FreeLLMAPI responde, pero falta la clave: pégala u obtenla con tu cuenta.' : e.message, 'error', 9000)
+    } finally { setProbando(false) }
+  }
+
+  const buscarRed = async () => {
+    const c = new AbortController()
+    parar.current = c
+    setRed({ progreso: 0, encontrados: [], buscando: true, red: '' })
+    try {
+      const enc = await buscarEnRed({ pista: a.url, signal: c.signal, alProgreso: (h, t, r, n) => setRed((x) => ({ ...x, progreso: (h / t) * 100, red: r, n })) })
+      setRed({ progreso: 100, encontrados: enc, buscando: false })
+      if (enc.length === 1) { guardar({ ...a, url: enc[0].host }, `FreeLLMAPI encontrado en ${enc[0].host}.`) }
+      else if (!enc.length) avisar('No encontré FreeLLMAPI en la red. ¿Está encendido y con «Permitir acceso LAN» activado?', 'error', 9000)
+    } finally { parar.current = null }
+  }
+
+  return (
+    <div className="caja">
+      <div className="caja-cab"><span><Server size={16} /> FreeLLMAPI en el PC</span></div>
+      <div className="caja-cuerpo col">
+        <p className="tenue">
+          {nativo()
+            ? 'Escribe la IP del PC donde corre FreeLLMAPI (misma Wi-Fi) o búscalo automáticamente. En el PC, activa «Permitir acceso LAN (0.0.0.0)» en el icono de FreeLLMAPI de la bandeja.'
+            : 'Dirección de tu FreeLLMAPI. En el mismo PC: localhost:31415. Desde otro equipo, mejor usa la app Android.'}
+        </p>
+        <label className="campo">
+          <span>IP o dirección</span>
+          <div className="fila nowrap">
+            <input className="entrada mono" value={a.url} onChange={(e) => set('url', e.target.value)} placeholder={nativo() ? '192.168.1.50' : 'localhost:31415'} autoCapitalize="off" autoCorrect="off" inputMode="url" />
+            {red?.buscando
+              ? <button className="btn chico peligro" type="button" onClick={() => parar.current?.abort()}>Parar</button>
+              : <button className="btn chico" type="button" onClick={buscarRed} title="Buscar FreeLLMAPI en mi Wi-Fi"><Wifi size={14} />Buscar</button>}
+          </div>
+          {u && <small className="tenue mono">{u.api}</small>}
+        </label>
+        {red?.buscando && <div className="col"><Progreso valor={red.progreso} /><small className="tenue mono">Buscando en {red.red || 'la red'}.x … {red.n ? `${red.n} encontrado(s)` : ''}</small></div>}
+        {red && !red.buscando && red.encontrados.length > 1 && (
+          <div className="lista-red">
+            <small className="tenue">Encontré varios. Elige uno:</small>
+            {red.encontrados.map((x) => <button key={x.host} className="btn chico" onClick={() => guardar({ ...a, url: x.host }, `Usando ${x.host}.`)}><Server size={14} />{x.host}{x.needsSetup ? ' (sin cuenta aún)' : ''}</button>)}
+          </div>
+        )}
+        {aviso && <div className="nota">{aviso}</div>}
+        <label className="campo">
+          <span>Clave unificada (freellmapi-…)</span>
+          <div className="fila nowrap">
+            <input className="entrada mono" type={ver ? 'text' : 'password'} value={a.clave} onChange={(e) => set('clave', e.target.value.trim())} placeholder="freellmapi-…" autoCapitalize="off" autoComplete="off" />
+            <button className="btn chico" type="button" aria-label={ver ? 'Ocultar clave' : 'Ver clave'} onClick={() => setVer(!ver)}>{ver ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+          </div>
+        </label>
+        <div className="fila">
+          <button className="btn primario" disabled={probando} onClick={probar}>{probando ? <Loader2 size={16} className="girar" /> : <RefreshCw size={16} />}Probar y guardar</button>
+          <button className="btn" onClick={() => setCuenta(true)} disabled={!u}><KeyRound size={16} />Obtener clave con mi cuenta</button>
+          <button className="btn" onClick={() => setAdmin(true)} disabled={!u}><Plug size={16} />Configurar FreeLLMAPI</button>
+        </div>
+        <label className="campo">
+          <span>Modelo</span>
+          <select className="entrada" value={a.modelo} onChange={(e) => set('modelo', e.target.value)}>
+            <option value="auto">auto (FreeLLMAPI elige y cambia si uno falla)</option>
+            {[...new Set([...(a.modelo !== 'auto' ? [a.modelo] : []), ...modelos.filter((m) => m !== 'auto')])].map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </label>
+      </div>
+      {cuenta && <ModalCuenta panel={u.panel} onCerrar={() => setCuenta(false)} onClave={(k) => { guardar({ ...a, clave: k }, 'Clave obtenida y guardada. Ya puedes traducir.'); setCuenta(false) }} />}
+      {admin && <ModalAdmin panel={u.panel} a={a} onCerrar={() => setAdmin(false)} onClave={(k) => guardar({ ...a, clave: k }, 'Clave unificada guardada en esta app.')} />}
+    </div>
+  )
+}
+
+function CamposCuenta({ correo, setCorreo, contrasena, setContrasena, crear, setCrear, codigo, setCodigo }) {
+  return (
+    <>
+      <label className="campo"><span>Correo</span><input className="entrada" type="email" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} required /></label>
+      <label className="campo"><span>Contraseña</span><input className="entrada" type="password" autoComplete={crear ? 'new-password' : 'current-password'} value={contrasena} onChange={(e) => setContrasena(e.target.value)} required /></label>
+      <label className="casilla"><input type="checkbox" checked={crear} onChange={(e) => setCrear(e.target.checked)} />Es la primera vez: crear la cuenta (mínimo 8 caracteres)</label>
+      {crear && <label className="campo"><span>Código de configuración (solo si lo pide; FreeLLMAPI lo muestra al arrancar)</span><input className="entrada mono" value={codigo} onChange={(e) => setCodigo(e.target.value)} /></label>}
+    </>
+  )
+}
+
+function useCuenta(panel) {
   const [correo, setCorreo] = useState('')
   const [contrasena, setContrasena] = useState('')
   const [crear, setCrear] = useState(false)
   const [codigo, setCodigo] = useState('')
+  // Si el FreeLLMAPI del PC todavía no tiene cuenta, se marca «crear la cuenta».
+  useEffect(() => { if (panel) estadoPanel(panel).then((st) => { if (st) setCrear(!!st.needsSetup) }).catch(() => {}) }, [panel])
+  return { correo, setCorreo, contrasena, setContrasena, crear, setCrear, codigo, setCodigo, datos: () => ({ correo: correo.trim(), contrasena, crear, codigo: codigo.trim() }) }
+}
+
+function ModalCuenta({ panel, onCerrar, onClave }) {
+  const c = useCuenta(panel)
   const [error, setError] = useState('')
   const [enCurso, setEnCurso] = useState(false)
   const entrar = async (e) => {
     e.preventDefault()
     setError(''); setEnCurso(true)
-    try { onClave(await claveConCuenta(panel, { correo: correo.trim(), contrasena, crear, codigo: codigo.trim() })) }
-    catch (err) { setError(err.message) } finally { setEnCurso(false); setContrasena('') }
+    try { onClave(await claveConCuenta(panel, c.datos())) }
+    catch (err) { setError(err.message) } finally { setEnCurso(false); c.setContrasena('') }
   }
   return (
     <Modal titulo="Cuenta de FreeLLMAPI" onCerrar={onCerrar}>
       <form className="col" onSubmit={entrar}>
         <p className="tenue">Inicia sesión con la cuenta del panel de FreeLLMAPI en <span className="mono">{panel}</span>. La app solo guarda la clave unificada; la contraseña no se guarda y la sesión se cierra al terminar.</p>
-        <label className="campo"><span>Correo</span><input className="entrada" type="email" autoComplete="username" value={correo} onChange={(e) => setCorreo(e.target.value)} required /></label>
-        <label className="campo"><span>Contraseña</span><input className="entrada" type="password" autoComplete={crear ? 'new-password' : 'current-password'} value={contrasena} onChange={(e) => setContrasena(e.target.value)} required /></label>
-        <label className="casilla"><input type="checkbox" checked={crear} onChange={(e) => setCrear(e.target.checked)} />Es la primera vez: crear la cuenta (mínimo 8 caracteres)</label>
-        {crear && <label className="campo"><span>Código de configuración (solo si lo pide; FreeLLMAPI lo muestra al arrancar)</span><input className="entrada mono" value={codigo} onChange={(e) => setCodigo(e.target.value)} /></label>}
+        <CamposCuenta {...c} />
         {error && <div className="nota error">{error}</div>}
-        <button className="btn primario" disabled={enCurso || !correo || !contrasena}>{enCurso ? <Loader2 size={16} className="girar" /> : <KeyRound size={16} />}{crear ? 'Crear cuenta y conectar' : 'Iniciar sesión y conectar'}</button>
+        <button className="btn primario" disabled={enCurso || !c.correo || !c.contrasena}>{enCurso ? <Loader2 size={16} className="girar" /> : <KeyRound size={16} />}{c.crear ? 'Crear cuenta y conectar' : 'Iniciar sesión y conectar'}</button>
       </form>
     </Modal>
+  )
+}
+
+/** Configura el FreeLLMAPI del PC desde el teléfono: ver proveedores y añadirles claves. */
+function ModalAdmin({ panel, a, onCerrar, onClave }) {
+  const c = useCuenta(panel)
+  const [token, setToken] = useState('')
+  const [lista, setLista] = useState([])
+  const [error, setError] = useState('')
+  const [enCurso, setEnCurso] = useState(false)
+  const [plataforma, setPlataforma] = useState('')
+  const [clave, setClave] = useState('')
+  const [hecho, setHecho] = useState('')
+  const avisar = useAviso()
+
+  const cargar = async (t = token) => setLista(await proveedoresPanel(panel, t))
+  const entrar = async (e) => {
+    e.preventDefault()
+    setError(''); setEnCurso(true)
+    try {
+      const t = await iniciarSesion(panel, c.datos())
+      setToken(t)
+      await cargar(t)
+      if (!a.clave) { try { onClave(await claveUnificada(panel, t)) } catch { /* se puede pegar a mano */ } }
+    } catch (err) { setError(err.message) } finally { setEnCurso(false); c.setContrasena('') }
+  }
+  const cerrar = () => { if (token) cerrarSesion(panel, token); onCerrar() }
+  const anadir = async (plat, key) => {
+    setError(''); setEnCurso(true)
+    try {
+      await agregarClavePanel(panel, token, plat, key)
+      await cargar()
+      setHecho(`Clave añadida a ${plat}.`); setClave('')
+    } catch (err) { setError(err.message) } finally { setEnCurso(false) }
+  }
+  const delTelefono = (a.proveedores || []).map((p) => ({ ...deCatalogo(p.id), ...p })).filter((p) => p.fl && p.clave)
+  const enviarTodas = async () => {
+    setError(''); setEnCurso(true)
+    let n = 0
+    const errores = []
+    for (const p of delTelefono) {
+      try { await agregarClavePanel(panel, token, p.fl, p.clave); n++ } catch (err) { errores.push(err.message) }
+    }
+    try { await cargar() } catch { /* nada */ }
+    setEnCurso(false)
+    if (n) { setHecho(`${n} clave(s) del teléfono añadidas al PC.`); avisar(`${n} clave(s) enviadas a FreeLLMAPI.`, 'ok') }
+    if (errores.length) setError(errores.join(' '))
+  }
+
+  return (
+    <Modal titulo="Configurar FreeLLMAPI del PC" onCerrar={cerrar} pie={token && <button className="btn" onClick={cerrar}>Cerrar sesión y salir</button>}>
+      {!token ? (
+        <form className="col" onSubmit={entrar}>
+          <p className="tenue">Entra con tu cuenta del panel de <span className="mono">{panel}</span> para ver sus proveedores y añadir claves (se guardan cifradas en el PC). La contraseña no se guarda; la sesión se cierra al salir.</p>
+          <CamposCuenta {...c} />
+          {error && <div className="nota error">{error}</div>}
+          <button className="btn primario" disabled={enCurso || !c.correo || !c.contrasena}>{enCurso ? <Loader2 size={16} className="girar" /> : <KeyRound size={16} />}Entrar</button>
+        </form>
+      ) : (
+        <div className="col">
+          <div className="tabla">
+            {lista.filter((p) => p.claves > 0 || ['groq', 'google', 'openrouter', 'cerebras', 'mistral', 'nvidia', 'cohere', 'github', 'huggingface', 'cloudflare', 'zhipu', 'sambanova'].includes(p.platform)).map((p) => (
+              <div key={p.platform} className="tabla-fila">
+                <span><b>{p.nombre}</b> <span className="tenue mono">{p.platform}</span></span>
+                <span className={p.activas ? 'chip verde' : 'chip'}>{p.sinClave ? 'sin clave' : `${p.activas}/${p.claves} claves`}</span>
+              </div>
+            ))}
+          </div>
+          <label className="campo"><span>Añadir clave a un proveedor</span>
+            <select className="entrada" value={plataforma} onChange={(e) => setPlataforma(e.target.value)}>
+              <option value="">Elige proveedor…</option>
+              {lista.filter((p) => !p.sinClave).map((p) => <option key={p.platform} value={p.platform}>{p.nombre}</option>)}
+            </select>
+          </label>
+          {plataforma && <input className="entrada mono" type="password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Pega la clave del proveedor" autoComplete="off" />}
+          <div className="fila">
+            <button className="btn primario" disabled={enCurso || !plataforma || !clave.trim()} onClick={() => anadir(plataforma, clave)}>{enCurso ? <Loader2 size={16} className="girar" /> : <Plus size={16} />}Añadir al PC</button>
+            {delTelefono.length > 0 && <button className="btn" disabled={enCurso} onClick={enviarTodas}><Send size={16} />Enviar mis {delTelefono.length} claves del motor integrado</button>}
+          </div>
+          {hecho && <div className="nota"><Check size={14} /> {hecho}</div>}
+          {error && <div className="nota error">{error}</div>}
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+// ------------------------------------------------------------------ motor integrado
+
+function MotorIntegrado({ a, set, guardar, avisar }) {
+  const lista = a.proveedores || []
+  const [ver, setVer] = useState({})
+  const [modelos, setModelos] = useState({})
+  const [estado, setEstado] = useState({})
+  const [nuevo, setNuevo] = useState('')
+  const cambiar = (i, k, v) => set('proveedores', lista.map((p, j) => (j === i ? { ...p, [k]: v } : p)))
+  const mover = (i, d) => { const l = [...lista]; const [x] = l.splice(i, 1); l.splice(i + d, 0, x); set('proveedores', l) }
+  const quitar = (i) => set('proveedores', lista.filter((_, j) => j !== i))
+  const anadir = () => { if (!nuevo) return; set('proveedores', [...lista, { id: nuevo, activo: true, clave: '' }]); setNuevo('') }
+  const disponiblesNuevos = CATALOGO.filter((c) => c.id === 'propio' || !lista.some((p) => p.id === c.id))
+
+  const probar = async (i) => {
+    const p = { ...lista[i], activo: true }
+    setEstado((s) => ({ ...s, [i]: '…' }))
+    try {
+      const t0 = Date.now()
+      const r = await conversar({ ...a, modo: 'integrado', proveedores: [p], espera: 40 }, [{ role: 'user', content: 'Responde solo: OK' }])
+      setEstado((s) => ({ ...s, [i]: `ok · ${((Date.now() - t0) / 1000).toFixed(1)} s · «${r.slice(0, 20)}»` }))
+    } catch (e) { setEstado((s) => ({ ...s, [i]: `error: ${e.message.replace(/^Ningún proveedor pudo responder \(|\)\.$/g, '')}` })) }
+  }
+  const verModelos = async (i) => {
+    const p = { ...deCatalogo(lista[i].id), ...lista[i] }
+    try {
+      const m = await modelosProveedor({ ...p, url: p.url || deCatalogo(p.id).url })
+      setModelos((x) => ({ ...x, [i]: m }))
+      avisar(`${m.length} modelos de ${p.nombre || deCatalogo(p.id).nombre}.`, 'ok')
+    } catch (e) { avisar(e.message, 'error', 8000) }
+  }
+  const listos = proveedoresActivos(a)
+
+  return (
+    <div className="caja">
+      <div className="caja-cab"><span><Smartphone size={16} /> Motor integrado</span><span className="tenue mono">{listos.length} listos</span></div>
+      <div className="caja-cuerpo col">
+        <p className="tenue">Se prueban en este orden; si uno falla (límite, saturación o clave mala) se pasa al siguiente. Las claves son gratuitas: pulsa «Obtener clave» en cada proveedor. Se guardan solo en este teléfono.</p>
+        {lista.map((p, i) => {
+          const c = deCatalogo(p.id)
+          const url = p.url || c.url
+          const usable = !!url && !!(p.clave || (c.sinClave && !(c.sinClaveSoloApp && !nativo())))
+          return (
+            <div key={i} className={`proveedor ${p.activo === false ? 'apagado' : ''}`}>
+              <div className="proveedor-cab">
+                <label className="casilla"><input type="checkbox" checked={p.activo !== false} onChange={(e) => cambiar(i, 'activo', e.target.checked)} /><strong>{i + 1}. {p.nombre || c.nombre}</strong></label>
+                <div className="fila">
+                  <button className="btn chico" disabled={i === 0} onClick={() => mover(i, -1)} aria-label="Subir"><ArrowUp size={14} /></button>
+                  <button className="btn chico" disabled={i === lista.length - 1} onClick={() => mover(i, 1)} aria-label="Bajar"><ArrowDown size={14} /></button>
+                  <button className="btn chico peligro" onClick={() => quitar(i)} aria-label="Quitar"><Trash2 size={14} /></button>
+                </div>
+              </div>
+              {c.nota && <small className="tenue">{c.nota}</small>}
+              {p.id === 'propio' && (
+                <>
+                  <input className="entrada" value={p.nombre || ''} onChange={(e) => cambiar(i, 'nombre', e.target.value)} placeholder="Nombre" />
+                  <input className="entrada mono" value={p.url || ''} onChange={(e) => cambiar(i, 'url', e.target.value.trim())} placeholder="https://…/v1/chat/completions" autoCapitalize="off" inputMode="url" />
+                </>
+              )}
+              {(!c.sinClave || c.claveOpcional) && (
+                <div className="fila nowrap">
+                  <input className="entrada mono" type={ver[i] ? 'text' : 'password'} value={p.clave || ''} onChange={(e) => cambiar(i, 'clave', e.target.value.trim())} placeholder={c.claveOpcional ? 'Clave (opcional)' : `Clave de ${p.nombre || c.nombre}`} autoCapitalize="off" autoComplete="off" />
+                  <button className="btn chico" type="button" onClick={() => setVer((v) => ({ ...v, [i]: !v[i] }))} aria-label="Ver clave">{ver[i] ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+                </div>
+              )}
+              <div className="fila nowrap">
+                <input className="entrada mono" list={`modelos-${i}`} value={p.modelo ?? ''} onChange={(e) => cambiar(i, 'modelo', e.target.value.trim())} placeholder={`Modelo (${c.modelo || 'p. ej. llama-3.3-70b'})`} autoCapitalize="off" />
+                <datalist id={`modelos-${i}`}>{(modelos[i] || []).map((m) => <option key={m} value={m} />)}</datalist>
+                <button className="btn chico" type="button" disabled={!usable} onClick={() => verModelos(i)}>Modelos</button>
+              </div>
+              <div className="fila">
+                <button className="btn chico" disabled={!usable} onClick={() => probar(i)}>{estado[i] === '…' ? <Loader2 size={14} className="girar" /> : <RefreshCw size={14} />}Probar</button>
+                {c.web && (!c.sinClave || c.claveOpcional) && <button className="btn chico" onClick={() => abrirFuera(c.web)}><KeyRound size={14} />Obtener clave</button>}
+                {estado[i] && estado[i] !== '…' && <small className={estado[i].startsWith('ok') ? 'mono' : 'mono'} style={{ color: estado[i].startsWith('ok') ? 'var(--verde)' : 'var(--rojo)' }}>{estado[i]}</small>}
+              </div>
+            </div>
+          )
+        })}
+        <div className="fila nowrap">
+          <select className="entrada" value={nuevo} onChange={(e) => setNuevo(e.target.value)}>
+            <option value="">Añadir proveedor…</option>
+            {disponiblesNuevos.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+          </select>
+          <button className="btn chico" disabled={!nuevo} onClick={anadir}><Plus size={14} />Añadir</button>
+        </div>
+        <div className="fila">
+          <button className="btn primario" onClick={() => guardar(a, listos.length ? `Motor integrado listo con ${listos.length} proveedor(es).` : 'Guardado. Añade al menos una clave o activa Pollinations.')}>Guardar motor</button>
+        </div>
+      </div>
+    </div>
   )
 }
 
 function Ayuda({ onCerrar }) {
   const origen = typeof location !== 'undefined' ? location.origin : ''
   return (
-    <Modal titulo="Conectar con FreeLLMAPI" onCerrar={onCerrar}>
+    <Modal titulo="Motor de IA" onCerrar={onCerrar}>
       <ol className="pasos">
-        <li>Instala FreeLLMAPI en tu PC (la app de escritorio de Puente Científico tiene un botón «Instalar FreeLLMAPI») y añade claves de proveedores en su panel.</li>
-        <li><b>Android:</b> en el icono de FreeLLMAPI de la bandeja del PC, activa <b>«Permitir acceso LAN (0.0.0.0)»</b>. Busca la IP del PC (<span className="mono">ipconfig</span> → «Dirección IPv4») y escríbela aquí; el puerto es 31415. El teléfono y el PC deben estar en la misma Wi-Fi.</li>
-        <li>Copia la clave unificada del panel de FreeLLMAPI (empieza por <span className="mono">freellmapi-</span>) o pulsa «Obtener clave con mi cuenta».</li>
-        <li><b>Versión web</b> (en el mismo PC que FreeLLMAPI): FreeLLMAPI solo acepta páginas autorizadas. Autoriza esta página una vez en PowerShell y reinicia FreeLLMAPI:
+        <li><b>¿FreeLLMAPI dentro del teléfono?</b> No es posible: es un servidor de escritorio (Node.js, base de datos y panel web). Por eso hay dos opciones: <b>Motor integrado</b> (el teléfono usa directamente proveedores gratuitos con tus claves, con respaldo automático, sin PC) o <b>FreeLLMAPI en el PC</b>.</li>
+        <li><b>Motor integrado:</b> crea claves gratuitas en Groq, Google AI Studio (Gemini) u OpenRouter con «Obtener clave», pégalas y pulsa «Probar». Pollinations funciona sin clave, pero es más lento.</li>
+        <li><b>FreeLLMAPI en el PC:</b> instálalo (la app de escritorio de Puente Científico tiene el botón «Instalar FreeLLMAPI»). En el icono de la bandeja activa <b>«Permitir acceso LAN (0.0.0.0)»</b>. Aquí pulsa <b>Buscar</b> para encontrarlo en tu Wi-Fi o escribe la IP (<span className="mono">ipconfig</span> → «Dirección IPv4»).</li>
+        <li>Con <b>«Configurar FreeLLMAPI»</b> entras con tu cuenta del panel y puedes añadir claves de proveedores al PC desde el teléfono, o enviarle las del motor integrado.</li>
+        <li><b>Versión web</b> (en el mismo PC que FreeLLMAPI): autoriza esta página una vez en PowerShell y reinicia FreeLLMAPI:
           <pre className="codigo">[Environment]::SetEnvironmentVariable('DASHBOARD_ORIGINS', '{origen}', 'User')</pre>
-          Si el navegador pregunta si la página puede acceder a dispositivos de tu red local, acepta.
         </li>
       </ol>
+      <p className="nota">Guía paso a paso con capturas: <button className="enlace" onClick={() => abrirFuera('https://humanx123.github.io/puente-cientifico/guia-freellmapi.html')}>abrir la guía</button></p>
     </Modal>
+  )
+}
+
+/** Literatura: Tor (Orbot), espejo de LibGen, dominios y cuenta de Z-Library, espejos de Sci-Hub. */
+function AjustesLiteratura() {
+  const avisar = useAviso()
+  const tor = useTor()
+  const [cfg, setCfg] = useState(ajustesLibros)
+  const [correo, setCorreo] = useState('')
+  const [contrasena, setContrasena] = useState('')
+  const [enCurso, setEnCurso] = useState(false)
+  const [z, setZ] = useState(() => (conectadoZ() ? { conectado: true, nombre: sesionZ()?.nombre } : { conectado: false }))
+  const poner = (k, v) => { const n = { ...cfg, [k]: v }; setCfg(n); guardarAjustesLibros({ [k]: v }) }
+  const lista = (t) => t.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean)
+
+  const entrar = async (e) => {
+    e.preventDefault(); setEnCurso(true)
+    try { const r = await entrarZ(correo, contrasena); setZ({ conectado: true, ...r }); avisar('Sesión de Z-Library iniciada.', 'ok') }
+    catch (err) { avisar(err.message, 'error', 9000) } finally { setEnCurso(false); setContrasena('') }
+  }
+  const verCuota = async () => { try { setZ(await cuotaZ()) } catch (err) { avisar(err.message, 'error', 8000) } }
+
+  return (
+    <div className="caja">
+      <div className="caja-cab">Literatura: Tor, LibGen, Z-Library y Sci-Hub</div>
+      <div className="caja-cuerpo col">
+        <b>Tor</b>
+        {!tor.disponible
+          ? <p className="tenue">Tor solo está en la app Android. En el navegador la conexión es directa.</p>
+          : <>
+            <p className="tenue">Tor oculta tu IP y evita bloqueos al usar LibGen, Z-Library y Sci-Hub (la IA y la búsqueda de artículos van directas). En Android funciona con <b>Orbot</b>, la app oficial de Tor: instálala, pulsa «Iniciar» en Orbot y activa Tor aquí o en Literatura.</p>
+            <div className="fila">
+              <span className="chip">{tor.instalado ? 'Orbot instalado' : tor.listo ? 'Proxy Tor detectado' : 'Orbot no instalado'}</span>
+              <span className={`chip ${tor.listo ? 'verde' : ''}`}>{tor.listo ? 'Tor conectado (127.0.0.1:9050)' : 'Tor sin conectar'}</span>
+            </div>
+            <div className="fila">
+              {!tor.instalado && !tor.listo && <button className="btn primario" onClick={() => TorHttp.instalar()}><Plus size={15} />Instalar Orbot</button>}
+              {tor.instalado && !tor.listo && <button className="btn" onClick={() => TorHttp.iniciar({ abrir: true })}><Plug size={15} />Abrir Orbot e iniciar</button>}
+              <label className="casilla"><input type="checkbox" checked={tor.pedido} onChange={(e) => tor.cambiar(e.target.checked)} />Usar Tor para LibGen, Z-Library y Sci-Hub</label>
+            </div>
+          </>}
+
+        <b>LibGen</b>
+        <label className="campo"><span>Espejo (dominio de libgen.*)</span>
+          <div className="fila"><span className="mono">libgen.</span><input className="entrada mono" style={{ width: 90 }} value={cfg.libgen_espejo} onChange={(e) => poner('libgen_espejo', e.target.value.replace(/[^a-z.]/gi, ''))} />
+            <span className="tenue">li, gs, vg, la, bz…</span></div></label>
+
+        <b>Z-Library</b>
+        <label className="campo"><span>Dominios (en orden)</span>
+          <input key={`z${cfg.zlib_dominios.join()}`} className="entrada mono" defaultValue={cfg.zlib_dominios.join(', ')} onBlur={(e) => poner('zlib_dominios', lista(e.target.value))} /></label>
+        {z.conectado
+          ? <div className="fila">
+            <span className="chip verde">Sesión iniciada{z.nombre ? `: ${z.nombre}` : ''}</span>
+            {z.limite ? <span className="chip">{z.restantes} de {z.limite} descargas hoy</span> : null}
+            <button className="btn chico" onClick={verCuota}><RefreshCw size={14} />Ver cuota</button>
+            <button className="btn chico" onClick={() => { salirZ(); setZ({ conectado: false }) }}>Cerrar sesión</button>
+          </div>
+          : <form className="col" onSubmit={entrar}>
+            <p className="tenue">Opcional: con una cuenta gratuita de Z-Library se descarga directamente (con límite diario). La contraseña no se guarda: solo la sesión.</p>
+            <div className="fila">
+              <input className="entrada" type="email" autoComplete="username" placeholder="Correo" value={correo} onChange={(e) => setCorreo(e.target.value)} />
+              <input className="entrada" type="password" autoComplete="current-password" placeholder="Contraseña" value={contrasena} onChange={(e) => setContrasena(e.target.value)} />
+              <button className="btn" disabled={enCurso || !correo || !contrasena || !esNativo()}>{enCurso ? <Loader2 size={15} className="girar" /> : <KeyRound size={15} />}Iniciar sesión</button>
+            </div>
+          </form>}
+
+        <b>Sci-Hub</b>
+        <label className="campo"><span>Espejos (en orden)</span>
+          <input key={`s${cfg.scihub_espejos.join()}`} className="entrada mono" defaultValue={cfg.scihub_espejos.join(', ')} onBlur={(e) => poner('scihub_espejos', lista(e.target.value).map((x) => (x.startsWith('http') ? x : `https://${x}`)))} /></label>
+        <button type="button" className="enlace" onClick={() => { guardarAjustesLibros(AJUSTES_LIBROS); setCfg({ ...AJUSTES_LIBROS }) }}>restaurar espejos por defecto</button>
+      </div>
+    </div>
   )
 }
