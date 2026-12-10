@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(TorHttpPlugin.class);
+        registerPlugin(TermuxPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

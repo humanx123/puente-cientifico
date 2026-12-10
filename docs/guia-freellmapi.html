@@ -38,10 +38,11 @@
   <h1>Configurar<br>FreeLLMAPI</h1>
   <p>La traducción, el asistente y la búsqueda con IA necesitan un motor de IA. Puente Científico usa <b>FreeLLMAPI</b>, que reúne varios proveedores gratuitos (Groq, Gemini, OpenRouter…) detrás de una sola clave y cambia de uno a otro si alguno falla.</p>
 
-  <div class="aviso"><b>¿Se puede instalar FreeLLMAPI dentro del teléfono?</b> No. Es un servidor de escritorio (Node.js, base de datos y panel web). En Android tienes dos opciones:
+  <div class="aviso"><b>Tres formas de usar la IA</b> (Ajustes → Motor de IA):
     <ul>
-      <li><b>FreeLLMAPI en el PC</b>: el teléfono lo usa por la Wi-Fi y además puede <b>configurarlo a distancia</b>.</li>
-      <li><b>Motor integrado</b>: el teléfono habla directamente con los proveedores gratuitos usando tus claves, con el mismo respaldo automático. No necesita PC.</li>
+      <li><b>FreeLLMAPI en el PC</b>: se instala con un comando de PowerShell y el teléfono o la web lo usan y lo configuran.</li>
+      <li><b>En este teléfono</b> (app Android): FreeLLMAPI dentro del teléfono con Termux, siguiendo la guía oficial de FreeLLMAPI para Android. No necesita PC.</li>
+      <li><b>Motor integrado</b>: sin instalar nada. Pollinations y LLM7 funcionan sin registro; con claves gratuitas hay más modelos. Elige los modelos sola y puede combinar varios proveedores para mejorar la traducción.</li>
     </ul>
   </div>
 
@@ -49,16 +50,18 @@
 
   <div class="paso sin-img">
     <div>
-      <h3><span class="num">1</span>Instala FreeLLMAPI en el PC</h3>
-      <p>Abre la app de Windows de Puente Científico → <b>Ajustes</b> → <b>Motor de IA</b> y pulsa <b>«Instalar FreeLLMAPI»</b>. La app descarga, verifica e instala FreeLLMAPI sin más preguntas. Al terminar aparece su icono en la bandeja del sistema (junto al reloj).</p>
-      <p>La primera vez, abre su panel (<code>http://localhost:31415</code>), crea tu cuenta y añade al menos una clave de proveedor. Copia la <b>clave unificada</b> (empieza por <code>freellmapi-</code>).</p>
+      <h3><span class="num">1</span>Instala FreeLLMAPI en el PC con un comando</h3>
+      <p>En el PC con Windows abre <b>PowerShell</b> (menú Inicio → «PowerShell»), pega este comando y pulsa Enter. También está en la app: <b>Ajustes</b> → <b>FreeLLMAPI en el PC</b> → <b>«Instalar FreeLLMAPI en el PC»</b> → <b>Copiar</b>.</p>
+      <pre>irm https://humanx123.github.io/puente-cientifico/instalar/freellmapi-pc.ps1 | iex</pre>
+      <p>El <a href="instalar/freellmapi-pc.ps1">script</a> descarga el instalador oficial de FreeLLMAPI desde GitHub, comprueba su SHA-256, lo instala para tu usuario (sin administrador), autoriza la app web, activa el acceso desde la Wi-Fi y lo arranca. Al final muestra las direcciones: <code>localhost:31415</code> en el mismo PC y <code>IP:31415</code> para el teléfono. No pide ni guarda contraseñas.</p>
+      <p>Si prefieres no abrir el acceso por Wi-Fi, ejecuta antes <code>$env:PUENTE_SIN_LAN='1'</code>. La app de Windows de Puente Científico también tiene el botón <b>«Instalar FreeLLMAPI»</b>.</p>
     </div>
   </div>
 
   <div class="paso sin-img">
     <div>
       <h3><span class="num">2</span>Permite el acceso desde la Wi-Fi</h3>
-      <p>Clic derecho en el icono de FreeLLMAPI de la bandeja → activa <b>«Permitir acceso LAN (0.0.0.0)»</b>. Si Windows pregunta por el firewall, permite el acceso en <b>redes privadas</b>.</p>
+      <p>El instalador ya lo activa. Si instalaste FreeLLMAPI de otra forma: clic derecho en su icono de la bandeja → activa <b>«Permitir acceso LAN (0.0.0.0)»</b>. Si Windows pregunta por el firewall, permite el acceso en <b>redes privadas</b>.</p>
       <p>Para conocer la IP del PC: abre PowerShell, escribe <kbd>ipconfig</kbd> y busca «Dirección IPv4» (por ejemplo <code>192.168.1.50</code>). El teléfono y el PC deben estar en la misma Wi-Fi.</p>
     </div>
   </div>
@@ -69,7 +72,7 @@
       <p>En la app Android ve a <b>Ajustes</b> → <b>Motor de IA</b> → <b>FreeLLMAPI en el PC</b>.</p>
       <ul>
         <li>Pulsa <b>Buscar</b>: la app recorre tu red y rellena la IP sola. También puedes escribirla.</li>
-        <li>Pega la clave unificada <code>freellmapi-…</code>, o pulsa <b>«Obtener clave con mi cuenta»</b> y entra con el correo y la contraseña del panel.</li>
+        <li>Pulsa <b>«Obtener clave con mi cuenta»</b>: la primera vez crea la cuenta (correo y contraseña de 8 caracteres o más) y la app guarda la clave unificada sola. También puedes pegarla.</li>
         <li>Pulsa <b>«Probar y guardar»</b>. Si responde, ya está.</li>
       </ul>
     </div>
@@ -86,29 +89,46 @@
     <figure><img src="guia/02-configurar.png" alt="Diálogo Configurar FreeLLMAPI del PC con correo y contraseña" loading="lazy" width="480" height="720"><figcaption>Administración remota del FreeLLMAPI del PC.</figcaption></figure>
   </div>
 
-  <h2>B · Motor integrado (sin PC)</h2>
+  <h2>B · FreeLLMAPI en este teléfono (Termux)</h2>
+  <div class="paso sin-img">
+    <div>
+      <h3><span class="num">1</span>Instala Termux</h3>
+      <p>En la app Android: <b>Ajustes</b> → <b>Motor de IA</b> → <b>En este teléfono</b> → <b>«Descargar Termux (F-Droid)»</b>. Usa la versión de <a href="https://f-droid.org/packages/com.termux/">F-Droid</a>; la de Play Store está desactualizada.</p>
+      <h3 style="margin-top:18px"><span class="num">2</span>Instala FreeLLMAPI</h3>
+      <p>Pulsa <b>«Copiar comando y abrir Termux»</b>. En Termux mantén pulsado → <b>Paste</b> → Enter:</p>
+      <pre>curl -fsSLo ~/i.sh https://humanx123.github.io/puente-cientifico/instalar/freellmapi-termux.sh &amp;&amp; bash ~/i.sh</pre>
+      <p>El <a href="instalar/freellmapi-termux.sh">script</a> sigue la <a href="https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/install/02-android-termux.md">guía oficial de FreeLLMAPI para Android</a>: instala Node.js y git, descarga FreeLLMAPI y lo deja en marcha en <code>127.0.0.1:3001</code> (solo accesible desde el teléfono). Tarda 5–15 minutos y ocupa unos 400 MB.</p>
+      <h3 style="margin-top:18px"><span class="num">3</span>Crea la cuenta y añade claves</h3>
+      <p>Vuelve a la app: el estado pasa a <b>«en marcha»</b>. Pulsa <b>«Crear cuenta y obtener clave»</b> y luego <b>«Añadir claves de proveedores»</b> (o envíale las del motor integrado). Con <b>Iniciar</b> y <b>Detener</b> controlas el servidor sin abrir Termux (Android pide el permiso «Ejecutar comandos en Termux» la primera vez).</p>
+      <p>Para que no se detenga con la pantalla apagada, quita la optimización de batería de Termux en los ajustes de Android.</p>
+    </div>
+  </div>
+
+  <h2>C · Motor integrado (sin instalar nada)</h2>
   <div class="paso">
     <div>
       <h3><span class="num">1</span>Elige «Motor integrado»</h3>
       <p>En <b>Ajustes</b> → <b>Motor de IA</b> toca <b>Motor integrado</b>. Los proveedores se prueban en el orden de la lista; si uno falla (límite, saturación o clave mala) se pasa al siguiente. Cambia el orden con las flechas.</p>
-      <h3 style="margin-top:18px"><span class="num">2</span>Añade claves gratuitas</h3>
-      <p>En cada proveedor pulsa <b>«Obtener clave»</b> (se abre su web), crea la clave, pégala y pulsa <b>«Probar»</b>. <b>Pollinations</b> funciona sin clave en la app Android (una respuesta cada 45 s); con Groq o Gemini es mucho más rápido.</p>
+      <h3 style="margin-top:18px"><span class="num">2</span>Sin registro o con claves gratuitas</h3>
+      <p><b>Pollinations</b> (app Android) y <b>LLM7</b> funcionan <b>sin registro</b>, con límites por hora. Para más calidad, en cada proveedor pulsa <b>«Obtener clave»</b> (Groq, Gemini, OpenRouter, Cerebras, Mistral o <b>Api.Airforce</b>, que incluye <b>Kimi</b>), pega la clave y pulsa <b>«Probar»</b>.</p>
+      <h3 style="margin-top:18px"><span class="num">3</span>Modelos automáticos y traducción combinada</h3>
+      <p><b>«Modelos automáticos»</b>: cada proveedor usa sus mejores modelos y, si uno llega al límite o desaparece, cambia a otro. <b>«Combinar proveedores al traducir»</b>: hasta tres proveedores traducen cada fragmento a la vez y un modelo fusiona lo mejor de cada traducción (más preciso, algo más lento).</p>
       <p>Las claves se guardan solo en tu teléfono.</p>
     </div>
     <figure><img src="guia/03-motor-integrado.png" alt="Motor integrado con la lista de proveedores Pollinations y Groq" loading="lazy" width="480" height="911"><figcaption>Ajustes → Motor de IA → Motor integrado.</figcaption></figure>
   </div>
 
-  <h2>C · Versión web</h2>
+  <h2>D · Versión web</h2>
   <div class="paso sin-img">
     <div>
-      <p>La <a href="app/">app web</a> funciona con FreeLLMAPI <b>en el mismo PC</b> (o el motor integrado con claves que admitan el navegador). FreeLLMAPI solo acepta peticiones de páginas autorizadas, así que autoriza esta web una vez en PowerShell y reinicia FreeLLMAPI desde la bandeja:</p>
+      <p>La <a href="app/">app web</a> funciona con el <b>motor integrado</b> (LLM7 sin registro o tus claves) o con FreeLLMAPI <b>en el mismo PC</b>. El comando de instalación del paso A ya autoriza esta web. Si instalaste FreeLLMAPI de otra forma, autorízala una vez en PowerShell y reinicia FreeLLMAPI:</p>
       <pre>[Environment]::SetEnvironmentVariable('DASHBOARD_ORIGINS', 'https://humanx123.github.io', 'User')</pre>
-      <p>Luego, en la app web: <b>Ajustes</b> → <b>FreeLLMAPI en el PC</b> → IP <code>localhost</code> → clave unificada → <b>Probar y guardar</b>.</p>
+      <p>Luego, en la app web: <b>Ajustes</b> → <b>FreeLLMAPI en el PC</b> → <code>localhost:31415</code> → <b>«Obtener clave con mi cuenta»</b> → <b>Probar y guardar</b>.</p>
     </div>
   </div>
 
   <h2>Literatura en la app Android</h2>
-  <p>Además de la búsqueda de artículos (con filtros por fuente, título, autor, año y tipo de archivo, y búsqueda con IA), la app Android incluye los mismos motores que la app de Windows: <b>LibGen</b>, <b>Z-Library</b> y <b>Directa</b> (DOI, PMID, URL o título → PDF de acceso abierto o Sci-Hub), con <b>Tor</b> a través de <a href="https://play.google.com/store/apps/details?id=org.torproject.android">Orbot</a>. Activa Tor con el botón de la cabecera o en <b>Ajustes</b> → <b>Literatura</b>, donde también se cambian los espejos y se inicia la sesión opcional de Z-Library.</p>
+  <p>Además de la búsqueda de artículos (con filtros por fuente, título, autor, año y tipo de archivo, y búsqueda con IA), la app Android incluye los mismos motores que la app de Windows: <b>LibGen</b>, <b>Z-Library</b> y <b>Directa</b> (DOI, PMID, URL o título → PDF de acceso abierto o Sci-Hub), con <b>Tor</b> a través de <a href="https://play.google.com/store/apps/details?id=org.torproject.android">Orbot</a>. Activa Tor con el botón de la cabecera o en <b>Ajustes</b> → <b>Literatura</b>, donde también se cambian los espejos y se inicia la sesión opcional de Z-Library (crea la cuenta gratis en la <a href="https://z-library.sk/registration">web oficial</a> e <a href="https://z-library.sk/login">inicia sesión</a> allí si quieres descargar desde el navegador).</p>
   <div class="galeria">
     <figure><img src="guia/04-libgen-tor.png" alt="Resultados de LibGen por Tor" loading="lazy" width="480" height="924"><figcaption>LibGen por Tor.</figcaption></figure>
     <figure><img src="guia/05-zlibrary.png" alt="Resultados de Z-Library con portadas" loading="lazy" width="480" height="924"><figcaption>Z-Library.</figcaption></figure>

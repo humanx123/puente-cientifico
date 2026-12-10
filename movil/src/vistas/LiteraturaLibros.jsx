@@ -1,7 +1,7 @@
 // Pestañas LibGen, Z-Library y Directa de Literatura, y el interruptor de Tor (como en la app de escritorio).
 import { useEffect, useRef, useState } from 'react'
 import { Download, ExternalLink, Loader2, Search, ShieldAlert, SlidersHorizontal, Square, Zap } from 'lucide-react'
-import { EXTENSIONES, IDIOMAS_LIBROS, TEMAS_LIBGEN, bajarLibro, buscarLibgen, buscarZlib, conectadoZ, enlaceLibro } from '../libros.js'
+import { EXTENSIONES, IDIOMAS_LIBROS, TEMAS_LIBGEN, ZLIB_OFICIAL, bajarLibro, buscarLibgen, buscarZlib, conectadoZ, enlaceLibro } from '../libros.js'
 import { expandir, resolver, tipoConsulta } from '../directa.js'
 import { TorHttp, estadoTor, fijarTor, nativo, torPedido } from '../red.js'
 import { esPdf, pedir } from '../red.js'
@@ -157,7 +157,7 @@ export function Libros({ fuente, alAgregar, abrirDoc }) {
       {!nativo() && soloApp}
       <p className="tenue">
         {esZ
-          ? <>Millones de libros mediante la API de Z-Library. Buscar no necesita cuenta. Para descargar directamente inicia sesión en <b>Ajustes → Literatura</b> (cuenta gratuita con límite diario); sin sesión se descarga por md5 desde LibGen.{conectadoZ() && <b> · Sesión iniciada.</b>}</>
+          ? <>Millones de libros mediante la API de Z-Library. Buscar no necesita cuenta. Para descargar directamente inicia sesión en <b>Ajustes → Literatura</b> (cuenta gratuita con límite diario); sin sesión se descarga por md5 desde LibGen.{conectadoZ() ? <b> · Sesión iniciada.</b> : <> <button type="button" className="enlace" onClick={() => abrirFuera(`${ZLIB_OFICIAL}/login`)}>Iniciar sesión en la web oficial (z-library.sk)</button></>}</>
           : <>Library Genesis: libros, ficción, artículos, revistas, cómics y normas. El espejo se cambia en <b>Ajustes → Literatura</b>.</>}
       </p>
       <form className="fila" onSubmit={buscar}>

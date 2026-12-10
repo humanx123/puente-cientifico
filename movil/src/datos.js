@@ -66,14 +66,32 @@ export function guardarPref(k, v) {
 }
 
 export const AJUSTES_INICIALES = {
-  modo: 'pc', // 'pc' = FreeLLMAPI en el PC · 'integrado' = proveedores directos desde el teléfono
-  proveedores: [{ id: 'pollinations', activo: true }, { id: 'groq', activo: true, clave: '' }, { id: 'gemini', activo: true, clave: '' }, { id: 'openrouter', activo: true, clave: '' }],
+  modo: 'pc', // 'pc' = FreeLLMAPI en el PC · 'telefono' = FreeLLMAPI en este teléfono (Termux) · 'integrado' = proveedores directos
+  proveedores: [{ id: 'pollinations', activo: true }, { id: 'llm7', activo: true }, { id: 'groq', activo: true, clave: '' }, { id: 'gemini', activo: true, clave: '' }, { id: 'openrouter', activo: true, clave: '' }],
   url: import.meta.env?.DEV ? '/freellmapi' : '',
   clave: '',
   modelo: 'auto',
+  claveTel: '', // clave unificada del FreeLLMAPI de este teléfono
+  modeloTel: 'auto',
+  modelosAuto: true, // motor integrado: cada proveedor elige y alterna sus modelos
+  combinar: true, // motor integrado: varios proveedores traducen y uno fusiona lo mejor
   idioma: 'es',
   espera: 120,
   tema: 'claro',
+}
+
+/** Ajustes guardados + valores nuevos. Una vez, añade el proveedor sin registro LLM7 a listas antiguas. */
+export function cargarAjustes() {
+  const a = { ...AJUSTES_INICIALES, ...leerPref('ajustes', {}) }
+  if (!a.sinRegistro) {
+    const ids = new Set((a.proveedores || []).map((p) => p.id))
+    const extra = ['llm7'].filter((id) => !ids.has(id)).map((id) => ({ id, activo: true }))
+    const i = (a.proveedores || []).findIndex((p) => p.id === 'pollinations')
+    const l = [...(a.proveedores || [])]
+    l.splice(i + 1, 0, ...extra)
+    Object.assign(a, { proveedores: l, sinRegistro: true })
+  }
+  return a
 }
 
 export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)

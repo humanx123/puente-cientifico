@@ -4,6 +4,9 @@
 import { leerPref, guardarPref } from './datos.js'
 import { ErrorRed, describir, json, pedir, torPedido } from './red.js'
 
+/** Web oficial de Z-Library (inicio de sesión y registro). */
+export const ZLIB_OFICIAL = 'https://z-library.sk'
+
 export const AJUSTES_LIBROS = {
   libgen_espejo: 'li',
   zlib_dominios: ['z-lib.gd', 'z-library.ec', 'z-library.sk', '1lib.sk'],

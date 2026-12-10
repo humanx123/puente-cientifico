@@ -39,9 +39,12 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Iniciar y detener FreeLLMAPI dentro de Termux (lo concede el usuario) -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <!-- Para saber si Orbot (Tor) está instalado -->
     <queries>
         <package android:name="org.torproject.android" />
+        <package android:name="com.termux" />
     </queries>
 </manifest>

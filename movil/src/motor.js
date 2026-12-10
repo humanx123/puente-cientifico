@@ -114,9 +114,10 @@ export async function claveConCuenta(panel, datos) {
 }
 
 export async function listarModelos(cfg) {
-  const u = normalizarUrl(cfg.url)
+  const d = destino(cfg)
+  const u = normalizarUrl(d.url)
   if (!u) throw new Error('Escribe la dirección de FreeLLMAPI.')
-  const r = await pedir(`${u.api}/models`, { clave: cfg.clave, ms: 12000 })
+  const r = await pedir(`${u.api}/models`, { clave: d.clave, ms: 12000 })
   if (r.status === 401 || r.status === 403) throw new Error('La clave de FreeLLMAPI no es válida.')
   if (!r.ok) throw new Error(`FreeLLMAPI respondió ${r.status}: ${errorDe(r)}`)
   return (r.datos?.data || []).map((m) => m.id).filter(Boolean)
@@ -126,13 +127,15 @@ export async function listarModelos(cfg) {
 
 /** Proveedores gratuitos compatibles con OpenAI. `fl` = nombre del mismo proveedor en FreeLLMAPI. */
 export const CATALOGO = [
-  { id: 'pollinations', nombre: 'Pollinations', url: 'https://text.pollinations.ai/openai/chat/completions', modelo: 'openai-fast', sinClave: true, claveOpcional: true, sinClaveSoloApp: true, web: 'https://enter.pollinations.ai', nota: 'En la app Android funciona sin clave (1 respuesta cada 45 s). En la versión web, o para quitar la espera, necesita una clave gratuita.' },
-  { id: 'groq', nombre: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', modelo: 'llama-3.3-70b-versatile', web: 'https://console.groq.com/keys', fl: 'groq' },
-  { id: 'gemini', nombre: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', modelo: 'gemini-2.5-flash', web: 'https://aistudio.google.com/apikey', fl: 'google' },
-  { id: 'openrouter', nombre: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', modelo: 'openrouter/free', web: 'https://openrouter.ai/keys', fl: 'openrouter', nota: 'Usa modelos que terminen en «:free».' },
-  { id: 'cerebras', nombre: 'Cerebras', url: 'https://api.cerebras.ai/v1/chat/completions', modelo: 'gpt-oss-120b', web: 'https://cloud.cerebras.ai', fl: 'cerebras' },
-  { id: 'mistral', nombre: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', modelo: 'mistral-small-latest', web: 'https://console.mistral.ai/api-keys', fl: 'mistral' },
-  { id: 'github', nombre: 'GitHub Models', url: 'https://models.github.ai/inference/chat/completions', modelo: 'openai/gpt-4.1-mini', web: 'https://github.com/settings/tokens' },
+  { id: 'pollinations', nombre: 'Pollinations', url: 'https://text.pollinations.ai/openai/chat/completions', modelo: 'openai-fast', modelos: ['openai-fast', 'openai'], sinClave: true, claveOpcional: true, sinClaveSoloApp: true, web: 'https://enter.pollinations.ai', nota: 'En la app Android funciona sin clave (1 respuesta cada 45 s). En la versión web, o para quitar la espera, necesita una clave gratuita.' },
+  { id: 'llm7', nombre: 'LLM7 (sin registro)', url: 'https://api.llm7.io/v1/chat/completions', modelo: 'default', modelos: ['default', 'gemma4:31b', 'mistral-Nemo-Instruct-2407', 'gpt-oss:20b', 'fast'], sinClave: true, claveOpcional: true, web: 'https://token.llm7.io', nota: 'Funciona sin registro ni clave (límite gratuito por hora). Con un token gratuito de LLM7 el límite es mayor.' },
+  { id: 'airforce', nombre: 'Api.Airforce (Kimi)', url: 'https://api.airforce/v1/chat/completions', modelo: 'kimi-k2.7-code', modelos: ['kimi-k2.7-code', 'mistral-large-latest', 'gpt-oss-20b', 'llama-instant'], web: 'https://api.airforce/dashboard', nota: 'Clave gratuita: incluye Kimi K2.7, Mistral Large, gpt-oss y Llama.' },
+  { id: 'groq', nombre: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', modelo: 'llama-3.3-70b-versatile', modelos: ['llama-3.3-70b-versatile', 'moonshotai/kimi-k2-instruct', 'openai/gpt-oss-120b', 'meta-llama/llama-4-maverick-17b-128e-instruct', 'qwen/qwen3-32b', 'llama-3.1-8b-instant'], web: 'https://console.groq.com/keys', fl: 'groq' },
+  { id: 'gemini', nombre: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', modelo: 'gemini-2.5-flash', modelos: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'], web: 'https://aistudio.google.com/apikey', fl: 'google' },
+  { id: 'openrouter', nombre: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', modelo: 'openrouter/free', modelos: ['openrouter/free', 'deepseek/deepseek-chat-v3-0324:free', 'meta-llama/llama-3.3-70b-instruct:free'], web: 'https://openrouter.ai/keys', fl: 'openrouter', nota: 'Usa modelos que terminen en «:free».' },
+  { id: 'cerebras', nombre: 'Cerebras', url: 'https://api.cerebras.ai/v1/chat/completions', modelo: 'gpt-oss-120b', modelos: ['gpt-oss-120b', 'llama-3.3-70b', 'qwen-3-32b'], web: 'https://cloud.cerebras.ai', fl: 'cerebras' },
+  { id: 'mistral', nombre: 'Mistral', url: 'https://api.mistral.ai/v1/chat/completions', modelo: 'mistral-small-latest', modelos: ['mistral-small-latest', 'mistral-medium-latest', 'open-mistral-nemo'], web: 'https://console.mistral.ai/api-keys', fl: 'mistral' },
+  { id: 'github', nombre: 'GitHub Models', url: 'https://models.github.ai/inference/chat/completions', modelo: 'openai/gpt-4.1-mini', modelos: ['openai/gpt-4.1-mini', 'openai/gpt-4.1', 'meta/Llama-3.3-70B-Instruct'], web: 'https://github.com/settings/tokens' },
   { id: 'propio', nombre: 'Otro (compatible con OpenAI)', url: '', modelo: '', web: '' },
 ]
 
@@ -146,8 +149,25 @@ export function proveedoresActivos(cfg) {
   }).filter((p) => p.activo !== false && p.url && (p.clave || (p.sinClave && !(p.sinClaveSoloApp && !nativo()))))
 }
 
-export const motorListo = (cfg) => (cfg.modo === 'integrado' ? proveedoresActivos(cfg).length > 0 : !!normalizarUrl(cfg.url))
-export const nombreMotor = (cfg) => (cfg.modo === 'integrado' ? `integrado · ${proveedoresActivos(cfg).length} prov.` : cfg.url ? 'FreeLLMAPI' : 'sin motor')
+/** FreeLLMAPI instalado dentro del teléfono con Termux (guía oficial de FreeLLMAPI para Android). */
+export const PUERTO_TELEFONO = 3001
+export const URL_TELEFONO = `http://127.0.0.1:${PUERTO_TELEFONO}`
+
+/** Servidor FreeLLMAPI al que habla la app: el del PC o el de este teléfono. */
+export const destino = (cfg) => (cfg.modo === 'telefono' ? { url: URL_TELEFONO, clave: cfg.claveTel || '' } : { url: cfg.url, clave: cfg.clave })
+
+export const motorListo = (cfg) => (cfg.modo === 'integrado' ? proveedoresActivos(cfg).length > 0 : cfg.modo === 'telefono' ? !!cfg.claveTel : !!normalizarUrl(cfg.url))
+export const nombreMotor = (cfg) => (cfg.modo === 'integrado' ? `integrado · ${proveedoresActivos(cfg).length} prov.${cfg.combinar !== false && proveedoresActivos(cfg).length > 1 ? ' · combinado' : ''}` : cfg.modo === 'telefono' ? 'FreeLLMAPI (teléfono)' : cfg.url ? 'FreeLLMAPI' : 'sin motor')
+
+/** Modelos que se probarán para un proveedor: el elegido a mano o, en modo automático, sus candidatos. */
+export function modelosDe(cfg, p) {
+  const c = deCatalogo(p.id)
+  const fijo = p.modelo && p.modelo !== 'auto' ? p.modelo : ''
+  if (cfg.modelosAuto === false || p.id === 'propio' || !c.modelos) return [fijo || p.modelo || c.modelo].filter(Boolean)
+  const base = c.modelos
+  return [...new Set([...(fijo ? [fijo] : []), ...base])].filter((m) => !muertos.has(`${p.url}|${m}`))
+}
+const muertos = new Set() // modelos que el proveedor ya no ofrece (400/404) en esta sesión
 
 /** Lista los modelos de un proveedor (si expone /models). */
 export async function modelosProveedor(p) {
@@ -159,14 +179,27 @@ export async function modelosProveedor(p) {
   return lista.map((m) => (typeof m === 'string' ? m : m.id || m.name)).filter(Boolean).map((x) => String(x).replace(/^models\//, ''))
 }
 
-let preferido = '' // id del último proveedor que respondió bien (sesiones «pegajosas»)
+let preferido = '' // proveedor+modelo que respondió bien la última vez (sesiones «pegajosas»)
 
-async function conversarIntegrado(cfg, mensajes, { signal, temperatura, alAvisar }) {
-  const lista = proveedoresActivos(cfg)
+/**
+ * Pares proveedor+modelo en el orden en que se prueban: primero el modelo principal de cada proveedor
+ * (en el orden elegido) y después sus modelos alternativos. Así, si un modelo llega a su límite, se
+ * pasa a otro proveedor y luego a otros modelos del mismo proveedor, que tienen límites aparte.
+ */
+export function unidades(cfg, lista = proveedoresActivos(cfg)) {
+  const porProv = lista.map((p) => modelosDe(cfg, p).map((modelo) => ({ ...p, modelo })))
+  const out = []
+  for (let k = 0; porProv.some((m) => m[k]); k++) for (const m of porProv) if (m[k]) out.push(m[k])
+  return out
+}
+
+async function conversarIntegrado(cfg, mensajes, { signal, temperatura, alAvisar, lista: soloEstos }) {
+  const lista = unidades(cfg, soloEstos || proveedoresActivos(cfg))
   if (!lista.length) throw Object.assign(new Error('Activa al menos un proveedor en Ajustes › Motor integrado.'), { config: true })
   const fallos = []
   const inicio = Math.max(0, lista.findIndex((p) => (p.url + p.modelo) === preferido))
   let espera = 0 // segundos que pide esperar un proveedor con límite («Retry after 39s»)
+  const claveMala = new Set() // proveedores con clave no válida: no se prueban sus otros modelos
   for (let ronda = 0; ronda < 2; ronda++) {
     if (ronda) {
       const seg = Math.min(60, Math.max(ESPERAS[1] / 1000, espera))
@@ -177,6 +210,8 @@ async function conversarIntegrado(cfg, mensajes, { signal, temperatura, alAvisar
     for (let k = 0; k < lista.length; k++) {
       const idx = (inicio + k) % lista.length
       const p = lista[idx]
+      if (!p.url || claveMala.has(p.url + p.clave)) continue
+      const nombre = `${p.nombre} (${p.modelo})`
       let r
       try {
         r = await pedir(p.url, {
@@ -191,17 +226,33 @@ async function conversarIntegrado(cfg, mensajes, { signal, temperatura, alAvisar
       if (r.ok && txt && String(txt).trim()) { preferido = p.url + p.modelo; return String(txt).trim() }
       const pide = Number((r.texto || '').match(/retry after (\d+)\s*s/i)?.[1] || 0)
       if (pide) espera = Math.max(espera, pide + 1)
-      const motivo = r.status === 401 || r.status === 403 ? 'clave no válida' : r.status === 402 || r.status === 429 ? 'límite alcanzado' : r.ok ? 'respuesta vacía' : `HTTP ${r.status}`
-      fallos.push(`${p.nombre}: ${motivo}`)
-      if (r.status === 400 || r.status === 404) fallos[fallos.length - 1] += ` (${errorDe(r).slice(0, 80)})`
-      if (k < lista.length - 1) alAvisar(`${p.nombre}: ${motivo}. Pruebo con ${lista[(idx + 1) % lista.length].nombre}…`)
+      const motivo = r.status === 401 || r.status === 403 ? (p.clave ? 'clave no válida' : 'necesita clave') : r.status === 429 && /quota|allowance/i.test(r.texto || '') ? 'cuota gratuita agotada por ahora' : r.status === 402 || r.status === 429 ? 'límite alcanzado' : r.ok ? 'respuesta vacía' : `HTTP ${r.status}`
+      fallos.push(`${nombre}: ${motivo}`)
+      if (r.status === 400 || r.status === 404) { fallos[fallos.length - 1] += ` (${errorDe(r).slice(0, 80)})`; muertos.add(`${p.url}|${p.modelo}`) }
+      const todoProv = r.status === 401 || r.status === 403 || (r.status === 429 && /quota|allowance|credits|insufficient/i.test(r.texto || ''))
+      const sig = [...lista.slice(idx + 1), ...lista.slice(0, idx)].find((x) => x.url && !claveMala.has(x.url + x.clave) && !(todoProv && x.url === p.url))
+      if (sig && sig !== p) alAvisar(`${nombre}: ${motivo}. Pruebo con ${sig.nombre} (${sig.modelo})…`)
+      if (r.status === 401 || r.status === 403 || (r.status === 429 && /quota|allowance|credits|insufficient/i.test(r.texto || ''))) claveMala.add(p.url + p.clave) // sin cuota: no probar sus otros modelos
       if (r.status === 401 || r.status === 403 || r.status === 400 || r.status === 404) lista[idx] = { ...p, url: '' } // no reintentar
     }
-    if (lista.every((p) => !p.url)) break
-    for (let i = 0; i < lista.length; i++) if (!lista[i].url) { lista.splice(i, 1); i-- }
+    for (let i = 0; i < lista.length; i++) if (!lista[i].url || claveMala.has(lista[i].url + lista[i].clave)) { lista.splice(i, 1); i-- }
     if (!lista.length) break
   }
   throw new Error(`Ningún proveedor pudo responder (${[...new Set(fallos)].slice(-4).join('; ')}).`)
+}
+
+/**
+ * Pide la misma respuesta a varios proveedores distintos a la vez (cada uno con sus modelos de respaldo)
+ * y devuelve las que lleguen. Se prefieren los proveedores con clave; Pollinations sin clave va al final.
+ */
+export async function respuestasVarias(cfg, mensajes, { signal, temperatura, alAvisar = () => {}, max = 3 } = {}) {
+  const lista = proveedoresActivos(cfg)
+  const orden = [...lista.filter((p) => p.clave), ...lista.filter((p) => !p.clave)].slice(0, max)
+  const res = await Promise.all(orden.map((p) => conversarIntegrado(cfg, mensajes, { signal, temperatura, alAvisar: () => {}, lista: [p] })
+    .then((texto) => ({ proveedor: p.nombre, texto }), (e) => { if (signal?.aborted) throw e; return null })))
+  const ok = res.filter(Boolean)
+  if (ok.length < orden.length) alAvisar(`${ok.length} de ${orden.length} proveedores respondieron; combino lo recibido.`)
+  return ok
 }
 
 const ESPERAS = [3000, 8000, 16000]
@@ -209,8 +260,9 @@ const ESPERAS = [3000, 8000, 16000]
 /** Conversación con el modelo. Reintenta si el servidor está saturado (429/5xx). */
 export async function conversar(cfg, mensajes, { signal, temperatura = 0.2, alAvisar = () => {} } = {}) {
   if (cfg.modo === 'integrado') return conversarIntegrado(cfg, mensajes, { signal, temperatura, alAvisar })
-  const u = normalizarUrl(cfg.url)
-  if (!u) throw Object.assign(new Error('Configura el motor de IA en Ajustes.'), { config: true })
+  const d = destino(cfg)
+  const u = normalizarUrl(d.url)
+  if (!u || (cfg.modo === 'telefono' && !d.clave)) throw Object.assign(new Error('Configura el motor de IA en Ajustes.'), { config: true })
   let ultimo
   for (let i = 0; i <= ESPERAS.length; i++) {
     if (i) {
@@ -219,8 +271,8 @@ export async function conversar(cfg, mensajes, { signal, temperatura = 0.2, alAv
       if (signal?.aborted) throw signal.reason || new Error('Cancelado')
     }
     const r = await pedir(`${u.api}/chat/completions`, {
-      metodo: 'POST', clave: cfg.clave, signal, ms: (cfg.espera || 120) * 1000,
-      cuerpo: { model: cfg.modelo || 'auto', messages: mensajes, temperature: temperatura },
+      metodo: 'POST', clave: d.clave, signal, ms: (cfg.espera || 120) * 1000,
+      cuerpo: { model: (cfg.modo === 'telefono' ? cfg.modeloTel : cfg.modelo) || 'auto', messages: mensajes, temperature: temperatura },
     })
     if (r.status === 401 || r.status === 403) throw Object.assign(new Error('La clave de FreeLLMAPI no es válida. Revísala en Ajustes.'), { config: true })
     if (r.status === 429 || r.status >= 500) { ultimo = `HTTP ${r.status}`; continue }
@@ -347,13 +399,43 @@ export function promptTraduccion(parrafos, idioma, glosario = []) {
   ]
 }
 
+/** Pide fusionar varias traducciones candidatas en una sola, la mejor. */
+export function promptFusion(parrafos, candidatas, idioma, glosario = []) {
+  const g = glosario.filter((x) => x.origen && x.destino).map((x) => `- ${x.origen} → ${x.destino}`).join('\n')
+  const bloque = (lista) => lista.map((t, i) => `[${i + 1}] ${t}`).join('\n\n')
+  return [
+    { role: 'system', content: `Eres un revisor experto de traducciones científicas al ${IDIOMAS[idioma] || idioma}. Comparas varias traducciones del mismo texto y escribes la versión final: fiel al original, con la terminología técnica correcta y redacción natural. Conserva fórmulas, unidades, cifras, nombres propios y referencias. No añadas comentarios.` },
+    { role: 'user', content: `${g ? `Glosario obligatorio:\n${g}\n\n` : ''}ORIGINAL:\n${bloque(parrafos)}\n\n${candidatas.map((c, k) => `TRADUCCIÓN ${String.fromCharCode(65 + k)}:\n${bloque(c)}`).join('\n\n')}\n\nPara cada párrafo, toma lo mejor de las traducciones (corrige errores de sentido, omisiones y términos) y responde solo con la versión final en el formato numerado «[n] texto», un párrafo por número, sin omitir ninguno.` },
+  ]
+}
+
+/** ¿Se combinan varios proveedores? (motor integrado con 2 o más proveedores listos y la opción activada) */
+export const combinando = (cfg) => cfg.modo === 'integrado' && cfg.combinar !== false && proveedoresActivos(cfg).length > 1
+
+/** Traduce un lote. Con «combinar», varios proveedores traducen a la vez y uno fusiona lo mejor de cada uno. */
+async function traducirLote(cfg, grupo, { idioma, glosario, signal, alAvisar = () => {} }) {
+  const pedido = promptTraduccion(grupo, idioma, glosario)
+  if (!combinando(cfg)) return leerNumerados(await conversar(cfg, pedido, { signal, alAvisar }), grupo.length)
+  const resp = await respuestasVarias(cfg, pedido, { signal, temperatura: 0.2, alAvisar })
+  const candidatas = resp.map((r) => leerNumerados(r.texto, grupo.length)).filter((c) => c.filter(Boolean).length >= grupo.length / 2)
+  if (!candidatas.length) return leerNumerados(await conversar(cfg, pedido, { signal, alAvisar }), grupo.length)
+  if (candidatas.length === 1) return candidatas[0]
+  alAvisar(`Combinando ${candidatas.length} traducciones (${resp.map((r) => r.proveedor).join(', ')})…`)
+  try {
+    const final = leerNumerados(await conversar(cfg, promptFusion(grupo, candidatas, idioma, glosario), { signal, temperatura: 0.1, alAvisar }), grupo.length)
+    return final.map((t, j) => t || candidatas.find((c) => c[j])?.[j] || '')
+  } catch (e) {
+    if (signal?.aborted) throw e
+    return candidatas[0]
+  }
+}
+
 export async function traducirParrafos(cfg, parrafos, { idioma = 'es', glosario = [], signal, alProgreso = () => {}, alAvisar } = {}) {
   const grupos = lotes(parrafos)
   const out = []
   for (let i = 0; i < grupos.length; i++) {
     alProgreso(i, grupos.length)
-    const txt = await conversar(cfg, promptTraduccion(grupos[i], idioma, glosario), { signal, alAvisar })
-    const leidos = leerNumerados(txt, grupos[i].length)
+    const leidos = await traducirLote(cfg, grupos[i], { idioma, glosario, signal, alAvisar })
     out.push(...leidos.map((t, j) => t || grupos[i][j]))
   }
   alProgreso(grupos.length, grupos.length)

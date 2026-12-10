@@ -1,15 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
-import { Plug, KeyRound, Loader2, RefreshCw, Eye, EyeOff, HelpCircle, Wifi, Server, Smartphone, ArrowUp, ArrowDown, Trash2, Plus, Send, Check } from 'lucide-react'
+import { Plug, KeyRound, Loader2, RefreshCw, Eye, EyeOff, HelpCircle, Wifi, Server, Smartphone, ArrowUp, ArrowDown, Trash2, Plus, Send, Check, ExternalLink, Terminal, Copy, Play, Square, Download, Sparkles } from 'lucide-react'
 import {
   CATALOGO, IDIOMAS, agregarClavePanel, avisoNavegador, buscarEnRed, cerrarSesion, claveConCuenta, claveUnificada, conversar, deCatalogo,
-  estadoPanel, iniciarSesion, listarModelos, modelosProveedor, normalizarUrl, proveedoresActivos, proveedoresPanel,
+  estadoPanel, iniciarSesion, listarModelos, modelosDe, modelosProveedor, normalizarUrl, proveedoresActivos, proveedoresPanel, URL_TELEFONO,
 } from '../motor.js'
 import { Cabecera, Modal, Progreso, abrirFuera, useAviso } from '../ui.jsx'
-import { AJUSTES_LIBROS, ajustesLibros, conectadoZ, cuotaZ, entrarZ, guardarAjustesLibros, salirZ, sesionZ } from '../libros.js'
+import { AJUSTES_LIBROS, ZLIB_OFICIAL, ajustesLibros, conectadoZ, cuotaZ, entrarZ, guardarAjustesLibros, salirZ, sesionZ } from '../libros.js'
 import { TorHttp, nativo as esNativo } from '../red.js'
+import { registerPlugin } from '@capacitor/core'
 import { useTor } from './LiteraturaLibros.jsx'
 
 const nativo = () => !!window.Capacitor?.isNativePlatform?.()
+const Termux = registerPlugin('Termux')
+const GUIA = 'https://humanx123.github.io/puente-cientifico/guia-freellmapi.html'
+const CMD_TERMUX = 'curl -fsSLo ~/i.sh https://humanx123.github.io/puente-cientifico/instalar/freellmapi-termux.sh && bash ~/i.sh'
+const CMD_PC = 'irm https://humanx123.github.io/puente-cientifico/instalar/freellmapi-pc.ps1 | iex'
+
+async function copiarTexto(texto) {
+  if (nativo()) { await Termux.copiar({ texto }); return }
+  await navigator.clipboard.writeText(texto)
+}
 
 export default function Ajustes({ ajustes, setAjustes }) {
   const avisar = useAviso()
@@ -29,20 +39,25 @@ export default function Ajustes({ ajustes, setAjustes }) {
         <div className="caja-cab"><span><Plug size={16} /> Motor de IA</span><button className="enlace" style={{ color: 'inherit' }} onClick={() => setAyuda(true)}><HelpCircle size={14} /> Ayuda</button></div>
         <div className="caja-cuerpo col">
           <div className="segmentos">
-            <button className={a.modo !== 'integrado' ? 'on' : ''} onClick={() => guardar({ ...a, modo: 'pc' }, '')}><Server size={13} /> FreeLLMAPI en el PC</button>
+            <button className={a.modo === 'pc' || !a.modo ? 'on' : ''} onClick={() => guardar({ ...a, modo: 'pc' }, '')}><Server size={13} /> FreeLLMAPI en el PC</button>
+            {nativo() && <button className={a.modo === 'telefono' ? 'on' : ''} onClick={() => guardar({ ...a, modo: 'telefono' }, '')}><Terminal size={13} /> En este teléfono</button>}
             <button className={a.modo === 'integrado' ? 'on' : ''} onClick={() => guardar({ ...a, modo: 'integrado' }, '')}><Smartphone size={13} /> Motor integrado</button>
           </div>
           <p className="tenue">
             {a.modo === 'integrado'
-              ? 'El teléfono habla directamente con proveedores gratuitos de IA, sin PC. Como FreeLLMAPI: usa tus claves, rota entre proveedores y cambia de uno a otro si alguno falla o se satura.'
-              : 'Usa el FreeLLMAPI de tu PC por la Wi-Fi. FreeLLMAPI es un servidor de escritorio (Node + base de datos) y no se puede instalar dentro de Android; desde aquí puedes encontrarlo, conectarte y configurarlo.'}
+              ? 'La app habla directamente con proveedores gratuitos de IA, sin instalar nada. Algunos funcionan sin registro; con claves gratuitas hay más modelos. Elige los modelos sola y puede combinar varios proveedores para mejorar la traducción.'
+              : a.modo === 'telefono'
+                ? 'FreeLLMAPI instalado dentro de este teléfono con Termux, siguiendo la guía oficial de FreeLLMAPI para Android. No necesita PC; la instalación tarda unos minutos.'
+                : 'Usa el FreeLLMAPI de tu PC (en la Wi-Fi o en este mismo equipo). Desde aquí puedes instalarlo, encontrarlo, conectarte y configurarlo.'}
           </p>
         </div>
       </div>
 
       {a.modo === 'integrado'
         ? <MotorIntegrado a={a} set={set} guardar={guardar} avisar={avisar} />
-        : <MotorPc a={a} set={set} guardar={guardar} avisar={avisar} />}
+        : a.modo === 'telefono' && nativo()
+          ? <MotorTelefono a={a} set={set} guardar={guardar} avisar={avisar} />
+          : <><MotorPc a={a} set={set} guardar={guardar} avisar={avisar} /><InstalarPc avisar={avisar} /></>}
 
       <AjustesLiteratura />
 
@@ -217,7 +232,7 @@ function ModalCuenta({ panel, onCerrar, onClave }) {
 }
 
 /** Configura el FreeLLMAPI del PC desde el teléfono: ver proveedores y añadirles claves. */
-function ModalAdmin({ panel, a, onCerrar, onClave }) {
+function ModalAdmin({ panel, a, onCerrar, onClave, titulo = 'Configurar FreeLLMAPI del PC' }) {
   const c = useCuenta(panel)
   const [token, setToken] = useState('')
   const [lista, setLista] = useState([])
@@ -258,15 +273,15 @@ function ModalAdmin({ panel, a, onCerrar, onClave }) {
     }
     try { await cargar() } catch { /* nada */ }
     setEnCurso(false)
-    if (n) { setHecho(`${n} clave(s) del teléfono añadidas al PC.`); avisar(`${n} clave(s) enviadas a FreeLLMAPI.`, 'ok') }
+    if (n) { setHecho(`${n} clave(s) del motor integrado añadidas a FreeLLMAPI.`); avisar(`${n} clave(s) enviadas a FreeLLMAPI.`, 'ok') }
     if (errores.length) setError(errores.join(' '))
   }
 
   return (
-    <Modal titulo="Configurar FreeLLMAPI del PC" onCerrar={cerrar} pie={token && <button className="btn" onClick={cerrar}>Cerrar sesión y salir</button>}>
+    <Modal titulo={titulo} onCerrar={cerrar} pie={token && <button className="btn" onClick={cerrar}>Cerrar sesión y salir</button>}>
       {!token ? (
         <form className="col" onSubmit={entrar}>
-          <p className="tenue">Entra con tu cuenta del panel de <span className="mono">{panel}</span> para ver sus proveedores y añadir claves (se guardan cifradas en el PC). La contraseña no se guarda; la sesión se cierra al salir.</p>
+          <p className="tenue">Entra con tu cuenta del panel de <span className="mono">{panel}</span> para ver sus proveedores y añadir claves (se guardan cifradas en FreeLLMAPI). La contraseña no se guarda; la sesión se cierra al salir.</p>
           <CamposCuenta {...c} />
           {error && <div className="nota error">{error}</div>}
           <button className="btn primario" disabled={enCurso || !c.correo || !c.contrasena}>{enCurso ? <Loader2 size={16} className="girar" /> : <KeyRound size={16} />}Entrar</button>
@@ -289,7 +304,7 @@ function ModalAdmin({ panel, a, onCerrar, onClave }) {
           </label>
           {plataforma && <input className="entrada mono" type="password" value={clave} onChange={(e) => setClave(e.target.value)} placeholder="Pega la clave del proveedor" autoComplete="off" />}
           <div className="fila">
-            <button className="btn primario" disabled={enCurso || !plataforma || !clave.trim()} onClick={() => anadir(plataforma, clave)}>{enCurso ? <Loader2 size={16} className="girar" /> : <Plus size={16} />}Añadir al PC</button>
+            <button className="btn primario" disabled={enCurso || !plataforma || !clave.trim()} onClick={() => anadir(plataforma, clave)}>{enCurso ? <Loader2 size={16} className="girar" /> : <Plus size={16} />}Añadir a FreeLLMAPI</button>
             {delTelefono.length > 0 && <button className="btn" disabled={enCurso} onClick={enviarTodas}><Send size={16} />Enviar mis {delTelefono.length} claves del motor integrado</button>}
           </div>
           {hecho && <div className="nota"><Check size={14} /> {hecho}</div>}
@@ -297,6 +312,139 @@ function ModalAdmin({ panel, a, onCerrar, onClave }) {
         </div>
       )}
     </Modal>
+  )
+}
+
+// ------------------------------------------------------------------ instalar FreeLLMAPI en el PC
+
+function Comando({ texto, avisar, etiqueta = 'Copiar' }) {
+  return (
+    <div className="col">
+      <pre className="codigo" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', userSelect: 'all' }}>{texto}</pre>
+      <div className="fila">
+        <button className="btn chico" onClick={() => copiarTexto(texto).then(() => avisar('Comando copiado.', 'ok'), () => avisar('No pude copiar: mantén pulsado el texto para copiarlo.', 'error'))}><Copy size={14} />{etiqueta}</button>
+      </div>
+    </div>
+  )
+}
+
+function InstalarPc({ avisar }) {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <div className="caja">
+      <div className="caja-cab"><span><Download size={16} /> Instalar FreeLLMAPI en el PC</span><button className="enlace" style={{ color: 'inherit' }} onClick={() => setAbierto(!abierto)}>{abierto ? 'ocultar' : 'ver cómo'}</button></div>
+      {abierto && <div className="caja-cuerpo col">
+        <ol className="pasos">
+          <li>En el PC con Windows abre <b>PowerShell</b> (menú Inicio → escribe «PowerShell»).</li>
+          <li>Pega este comando y pulsa Enter:</li>
+        </ol>
+        <Comando texto={CMD_PC} avisar={avisar} etiqueta={nativo() ? 'Copiar (para enviarlo al PC)' : 'Copiar comando'} />
+        <p className="tenue">Descarga el instalador oficial de FreeLLMAPI desde GitHub, comprueba su SHA-256, lo instala sin permisos de administrador, autoriza esta app web, activa el acceso desde la Wi-Fi y lo arranca. Al terminar muestra la dirección que debes escribir arriba (<span className="mono">localhost:31415</span> en el mismo PC o <span className="mono">IP:31415</span> desde el teléfono).</p>
+        <p className="tenue">Después pulsa <b>«Obtener clave con mi cuenta»</b> (la primera vez crea la cuenta) y <b>«Configurar FreeLLMAPI»</b> para añadir claves de proveedores. Si ya tienes la app de escritorio de Puente Científico, su botón «Instalar FreeLLMAPI» hace lo mismo.</p>
+        <button className="enlace" onClick={() => abrirFuera(GUIA)}>Guía con capturas</button>
+      </div>}
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ FreeLLMAPI en este teléfono (Termux)
+
+function MotorTelefono({ a, set, guardar, avisar }) {
+  const [st, setSt] = useState(null) // { instalado, enMarcha, permiso }
+  const [ocupado, setOcupado] = useState('')
+  const [panel, setPanel] = useState(null) // estado de la cuenta del panel
+  const [cuenta, setCuenta] = useState(false)
+  const [admin, setAdmin] = useState(false)
+  const [ver, setVer] = useState(false)
+  const [modelos, setModelos] = useState([])
+
+  useEffect(() => {
+    let vivo = true
+    const leer = async () => {
+      try {
+        const e = await Termux.estado()
+        if (!vivo) return
+        setSt(e)
+        setPanel(e.enMarcha ? await estadoPanel(URL_TELEFONO) : null)
+      } catch { if (vivo) setSt({ instalado: false, enMarcha: false }) }
+    }
+    leer()
+    const t = setInterval(leer, 4000)
+    return () => { vivo = false; clearInterval(t) }
+  }, [])
+
+  const ejecutar = async (accion) => {
+    setOcupado(accion)
+    try {
+      await Termux.ejecutar({ accion })
+      avisar(accion === 'iniciar' ? 'Iniciando FreeLLMAPI en Termux… tarda unos segundos.' : 'Deteniendo FreeLLMAPI.', 'info', 6000)
+    } catch (e) { avisar(e.message || String(e), 'error', 10000) } finally { setTimeout(() => setOcupado(''), 3000) }
+  }
+  const instalar = async () => {
+    try { await Termux.copiar({ texto: CMD_TERMUX }) } catch { /* se puede copiar a mano */ }
+    avisar('Comando copiado. En Termux mantén pulsado → «Paste» y pulsa Enter.', 'ok', 9000)
+    await Termux.abrir()
+  }
+  const probar = async () => {
+    try { const m = await listarModelos({ ...a, modo: 'telefono' }); setModelos(m); guardar({ ...a, modo: 'telefono' }, `Conectado: ${m.length} modelos.`) }
+    catch (e) { avisar(e.message, 'error', 9000) }
+  }
+  const paso = (n, hecho, titulo, cuerpo) => (
+    <div className={`proveedor ${hecho ? '' : ''}`}>
+      <div className="proveedor-cab"><strong>{hecho ? <Check size={14} style={{ color: 'var(--verde)' }} /> : `${n}.`} {titulo}</strong></div>
+      {cuerpo}
+    </div>
+  )
+
+  return (
+    <div className="caja">
+      <div className="caja-cab"><span><Terminal size={16} /> FreeLLMAPI en este teléfono</span>
+        <span className={`chip ${st?.enMarcha ? 'verde' : ''}`}>{!st ? '…' : st.enMarcha ? 'en marcha' : 'detenido'}</span></div>
+      <div className="caja-cuerpo col">
+        {paso(1, st?.instalado, 'Instala Termux', !st?.instalado && <>
+          <p className="tenue">Termux es una terminal Linux para Android, libre y gratuita. Instálala desde <b>F-Droid</b> (la versión de Play Store está desactualizada) y vuelve aquí.</p>
+          <div className="fila"><button className="btn primario" onClick={() => Termux.abrir()}><Download size={15} />Descargar Termux (F-Droid)</button></div>
+        </>)}
+        {paso(2, st?.enMarcha || !!panel, 'Instala FreeLLMAPI en Termux', st?.instalado && !st?.enMarcha && <>
+          <p className="tenue">Pulsa el botón: se copia el comando y se abre Termux. Mantén pulsado en Termux → <b>Paste</b> → Enter. Instala Node.js y FreeLLMAPI (5–15 min, unos 400 MB) y lo deja en marcha. Si ya lo instalaste, pulsa «Iniciar».</p>
+          <Comando texto={CMD_TERMUX} avisar={avisar} />
+          <div className="fila">
+            <button className="btn primario" onClick={instalar}><Terminal size={15} />Copiar comando y abrir Termux</button>
+            <button className="btn" disabled={!!ocupado} onClick={() => ejecutar('iniciar')}>{ocupado === 'iniciar' ? <Loader2 size={15} className="girar" /> : <Play size={15} />}Iniciar</button>
+          </div>
+          {!st?.permiso && <small className="tenue">Para «Iniciar» y «Detener» desde aquí, Android pedirá el permiso «Ejecutar comandos en Termux».</small>}
+        </>)}
+        {paso(3, !!a.claveTel, 'Crea tu cuenta y obtén la clave', st?.enMarcha && <>
+          <p className="tenue">FreeLLMAPI responde en <span className="mono">{URL_TELEFONO}</span>{panel?.needsSetup ? ' y aún no tiene cuenta: créala (correo y contraseña de al menos 8 caracteres; solo existen en este teléfono).' : '.'}</p>
+          <div className="fila">
+            <button className="btn primario" onClick={() => setCuenta(true)}><KeyRound size={15} />{panel?.needsSetup ? 'Crear cuenta y obtener clave' : 'Obtener clave con mi cuenta'}</button>
+            <button className="btn" onClick={() => setAdmin(true)} disabled={!!panel?.needsSetup}><Plug size={15} />Añadir claves de proveedores</button>
+          </div>
+          <small className="tenue">FreeLLMAPI necesita al menos una clave gratuita de un proveedor (Groq, Gemini, OpenRouter…). Con «Añadir claves» puedes enviarle las del motor integrado.</small>
+        </>)}
+        <label className="campo">
+          <span>Clave unificada de este teléfono</span>
+          <div className="fila nowrap">
+            <input className="entrada mono" type={ver ? 'text' : 'password'} value={a.claveTel || ''} onChange={(e) => set('claveTel', e.target.value.trim())} placeholder="freellmapi-…" autoCapitalize="off" autoComplete="off" />
+            <button className="btn chico" type="button" aria-label={ver ? 'Ocultar clave' : 'Ver clave'} onClick={() => setVer(!ver)}>{ver ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+          </div>
+        </label>
+        <label className="campo"><span>Modelo</span>
+          <select className="entrada" value={a.modeloTel || 'auto'} onChange={(e) => set('modeloTel', e.target.value)}>
+            <option value="auto">auto (FreeLLMAPI elige y cambia si uno falla)</option>
+            {modelos.filter((m) => m !== 'auto').map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </label>
+        <div className="fila">
+          <button className="btn primario" disabled={!st?.enMarcha || !a.claveTel} onClick={probar}><RefreshCw size={15} />Probar y usar</button>
+          {st?.enMarcha && <button className="btn" disabled={!!ocupado} onClick={() => ejecutar('detener')}><Square size={15} />Detener</button>}
+          {st?.instalado && <button className="btn" onClick={() => Termux.abrir()}><Terminal size={15} />Abrir Termux</button>}
+        </div>
+        <small className="tenue">Consejo: en Ajustes de Android quita la optimización de batería a Termux para que FreeLLMAPI no se detenga con la pantalla apagada. <button className="enlace" onClick={() => abrirFuera(GUIA)}>Guía con capturas</button></small>
+      </div>
+      {cuenta && <ModalCuenta panel={URL_TELEFONO} onCerrar={() => setCuenta(false)} onClave={(k) => { guardar({ ...a, claveTel: k, modo: 'telefono' }, 'Clave obtenida y guardada.'); setCuenta(false) }} />}
+      {admin && <ModalAdmin panel={URL_TELEFONO} a={{ ...a, clave: a.claveTel }} titulo="Configurar FreeLLMAPI del teléfono" onCerrar={() => setAdmin(false)} onClave={(k) => guardar({ ...a, claveTel: k, modo: 'telefono' }, 'Clave unificada guardada.')} />}
+    </div>
   )
 }
 
@@ -337,7 +485,9 @@ function MotorIntegrado({ a, set, guardar, avisar }) {
     <div className="caja">
       <div className="caja-cab"><span><Smartphone size={16} /> Motor integrado</span><span className="tenue mono">{listos.length} listos</span></div>
       <div className="caja-cuerpo col">
-        <p className="tenue">Se prueban en este orden; si uno falla (límite, saturación o clave mala) se pasa al siguiente. Las claves son gratuitas: pulsa «Obtener clave» en cada proveedor. Se guardan solo en este teléfono.</p>
+        <p className="tenue">Se prueban en este orden; si uno falla (límite, saturación o clave mala) se pasa al siguiente. Pollinations y LLM7 funcionan <b>sin registro</b> (con límites por hora). Con claves gratuitas («Obtener clave») hay más modelos y límites mayores; <b>Kimi</b> está en Api.Airforce y Groq (añádelos abajo). Las claves se guardan solo en este dispositivo.</p>
+        <label className="casilla"><input type="checkbox" checked={a.modelosAuto !== false} onChange={(e) => set('modelosAuto', e.target.checked)} /><span><b>Modelos automáticos</b> (recomendado): cada proveedor usa sus mejores modelos y, si uno llega al límite o desaparece, cambia a otro.</span></label>
+        <label className="casilla"><input type="checkbox" checked={a.combinar !== false} onChange={(e) => set('combinar', e.target.checked)} /><span><b>Combinar proveedores al traducir</b>: hasta 3 proveedores traducen cada fragmento a la vez y un modelo fusiona lo mejor de cada traducción. Más preciso, algo más lento y gasta más cuota.{a.combinar !== false && listos.length < 2 ? ' (Necesita 2 o más proveedores listos.)' : ''}</span></label>
         {lista.map((p, i) => {
           const c = deCatalogo(p.id)
           const url = p.url || c.url
@@ -366,7 +516,7 @@ function MotorIntegrado({ a, set, guardar, avisar }) {
                 </div>
               )}
               <div className="fila nowrap">
-                <input className="entrada mono" list={`modelos-${i}`} value={p.modelo ?? ''} onChange={(e) => cambiar(i, 'modelo', e.target.value.trim())} placeholder={`Modelo (${c.modelo || 'p. ej. llama-3.3-70b'})`} autoCapitalize="off" />
+                <input className="entrada mono" list={`modelos-${i}`} value={p.modelo ?? ''} onChange={(e) => cambiar(i, 'modelo', e.target.value.trim())} placeholder={a.modelosAuto !== false && c.modelos ? `auto: ${modelosDe(a, { ...c, ...p, url }).slice(0, 2).join(', ')}…` : `Modelo (${c.modelo || 'p. ej. llama-3.3-70b'})`} autoCapitalize="off" />
                 <datalist id={`modelos-${i}`}>{(modelos[i] || []).map((m) => <option key={m} value={m} />)}</datalist>
                 <button className="btn chico" type="button" disabled={!usable} onClick={() => verModelos(i)}>Modelos</button>
               </div>
@@ -394,19 +544,15 @@ function MotorIntegrado({ a, set, guardar, avisar }) {
 }
 
 function Ayuda({ onCerrar }) {
-  const origen = typeof location !== 'undefined' ? location.origin : ''
   return (
     <Modal titulo="Motor de IA" onCerrar={onCerrar}>
       <ol className="pasos">
-        <li><b>¿FreeLLMAPI dentro del teléfono?</b> No es posible: es un servidor de escritorio (Node.js, base de datos y panel web). Por eso hay dos opciones: <b>Motor integrado</b> (el teléfono usa directamente proveedores gratuitos con tus claves, con respaldo automático, sin PC) o <b>FreeLLMAPI en el PC</b>.</li>
-        <li><b>Motor integrado:</b> crea claves gratuitas en Groq, Google AI Studio (Gemini) u OpenRouter con «Obtener clave», pégalas y pulsa «Probar». Pollinations funciona sin clave, pero es más lento.</li>
-        <li><b>FreeLLMAPI en el PC:</b> instálalo (la app de escritorio de Puente Científico tiene el botón «Instalar FreeLLMAPI»). En el icono de la bandeja activa <b>«Permitir acceso LAN (0.0.0.0)»</b>. Aquí pulsa <b>Buscar</b> para encontrarlo en tu Wi-Fi o escribe la IP (<span className="mono">ipconfig</span> → «Dirección IPv4»).</li>
-        <li>Con <b>«Configurar FreeLLMAPI»</b> entras con tu cuenta del panel y puedes añadir claves de proveedores al PC desde el teléfono, o enviarle las del motor integrado.</li>
-        <li><b>Versión web</b> (en el mismo PC que FreeLLMAPI): autoriza esta página una vez en PowerShell y reinicia FreeLLMAPI:
-          <pre className="codigo">[Environment]::SetEnvironmentVariable('DASHBOARD_ORIGINS', '{origen}', 'User')</pre>
-        </li>
+        <li><b>Motor integrado</b> (sin instalar nada): Pollinations y LLM7 funcionan sin registro. Para más calidad y límites mayores crea claves gratuitas en Groq, Google AI Studio (Gemini), OpenRouter o Api.Airforce (Kimi) con «Obtener clave». Con «Modelos automáticos» y «Combinar proveedores» la app elige los modelos y fusiona varias traducciones.</li>
+        <li><b>FreeLLMAPI en el PC:</b> en «Instalar FreeLLMAPI en el PC» copia el comando y pégalo en PowerShell del PC: instala, autoriza esta app y activa la Wi-Fi. Luego pulsa <b>Buscar</b> (o escribe la IP), «Obtener clave con mi cuenta» y «Configurar FreeLLMAPI».</li>
+        <li><b>FreeLLMAPI en este teléfono</b> (app Android): instala Termux desde F-Droid, pulsa «Copiar comando y abrir Termux», pega y pulsa Enter. Después crea la cuenta y añade claves de proveedores desde la app.</li>
+        <li><b>Versión web</b>: en el mismo PC que FreeLLMAPI usa <span className="mono">localhost:31415</span>. El instalador ya autoriza esta página; si lo instalaste de otra forma, añade <span className="mono">{typeof location !== 'undefined' ? location.origin : ''}</span> a la variable DASHBOARD_ORIGINS y reinicia FreeLLMAPI.</li>
       </ol>
-      <p className="nota">Guía paso a paso con capturas: <button className="enlace" onClick={() => abrirFuera('https://humanx123.github.io/puente-cientifico/guia-freellmapi.html')}>abrir la guía</button></p>
+      <p className="nota">Guía paso a paso con capturas: <button className="enlace" onClick={() => abrirFuera(GUIA)}>abrir la guía</button></p>
     </Modal>
   )
 }
@@ -467,6 +613,11 @@ function AjustesLiteratura() {
           </div>
           : <form className="col" onSubmit={entrar}>
             <p className="tenue">Opcional: con una cuenta gratuita de Z-Library se descarga directamente (con límite diario). La contraseña no se guarda: solo la sesión.</p>
+            <div className="fila">
+              <button type="button" className="btn chico" onClick={() => abrirFuera(`${ZLIB_OFICIAL}/login`)}><ExternalLink size={14} />Iniciar sesión en la web oficial</button>
+              <button type="button" className="btn chico" onClick={() => abrirFuera(`${ZLIB_OFICIAL}/registration`)}><Plus size={14} />Crear cuenta gratis</button>
+            </div>
+            <small className="tenue">Web oficial: <span className="mono">{ZLIB_OFICIAL.replace('https://', '')}</span>. Crea la cuenta allí y escribe aquí el mismo correo y contraseña.</small>
             <div className="fila">
               <input className="entrada" type="email" autoComplete="username" placeholder="Correo" value={correo} onChange={(e) => setCorreo(e.target.value)} />
               <input className="entrada" type="password" autoComplete="current-password" placeholder="Contraseña" value={contrasena} onChange={(e) => setContrasena(e.target.value)} />
