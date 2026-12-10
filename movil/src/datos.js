@@ -75,6 +75,7 @@ export const AJUSTES_INICIALES = {
   modeloTel: 'auto',
   modelosAuto: true, // motor integrado: cada proveedor elige y alterna sus modelos
   combinar: true, // motor integrado: varios proveedores traducen y uno fusiona lo mejor
+  deepl: { clave: '', uso: 'revisar' }, // DeepL opcional: 'revisar' (DeepL + revisión IA) · 'solo' · 'no'
   idioma: 'es',
   espera: 120,
   tema: 'claro',

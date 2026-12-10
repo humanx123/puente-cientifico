@@ -32,7 +32,7 @@ export default function App() {
   // Botón «atrás» de Android: vuelve a la biblioteca; en la biblioteca, sale de la app
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
-    const h = CapApp.addListener('backButton', () => setVista((v) => { if (v === 'biblioteca') CapApp.exitApp(); return 'biblioteca' }))
+    const h = CapApp.addListener('backButton', () => window.__puenteAtras?.() || setVista((v) => { if (v === 'biblioteca') CapApp.exitApp(); return 'biblioteca' }))
     return () => { h.then((x) => x.remove()) }
   }, [])
 

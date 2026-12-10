@@ -391,53 +391,152 @@ export function leerNumerados(texto, n) {
   return res
 }
 
-export function promptTraduccion(parrafos, idioma, glosario = []) {
-  const g = glosario.filter((x) => x.origen && x.destino).map((x) => `- ${x.origen} → ${x.destino}`).join('\n')
+// Reglas adaptadas de translate-book (deusyu): traducir en orden sin omitir, conservar marcas y
+// referencias, puntuación del idioma destino, glosario obligatorio y contexto vecino de solo lectura.
+const reglas = (idioma) => `Reglas:
+- Traduce todo, en orden, sin omitir, resumir ni añadir nada. Responde solo con la traducción, sin comentarios.
+- Conserva tal cual fórmulas, unidades, cifras, símbolos, nombres propios, siglas, URL y código.
+- Conserva las llamadas a notas y citas ([12], ¹, (Smith, 2020)) y las referencias a figuras, tablas y ecuaciones.
+- Usa la puntuación y la tipografía propias del ${IDIOMAS[idioma] || idioma} (en español: ¿…?, ¡…!), no las del original.
+- Redacción clara y natural, con la terminología técnica establecida en ese idioma.
+- Si un párrafo es solo un número, una fórmula o una referencia bibliográfica, cópialo sin cambios.`
+
+/** Términos del glosario que aparecen en el fragmento (como hace translate-book por cada fragmento). */
+export function glosarioDe(glosario = [], parrafos = []) {
+  const texto = parrafos.join('\n').toLowerCase()
+  const vistos = new Set()
+  return glosario.filter((x) => {
+    const o = String(x?.origen || '').trim()
+    if (!o || !x.destino || vistos.has(o.toLowerCase())) return false
+    vistos.add(o.toLowerCase())
+    return texto.includes(o.toLowerCase())
+  })
+}
+
+const textoGlosario = (g) => g.filter((x) => x.origen && x.destino).map((x) => `- ${x.origen} → ${x.destino}`).join('\n')
+const textoContexto = (c) => (c?.antes || c?.despues
+  ? `\n\nCONTEXTO VECINO (solo lectura: no lo traduzcas ni lo copies; úsalo para pronombres, género y términos):\n${c.antes ? `[antes] …${c.antes}\n` : ''}${c.despues ? `[después] ${c.despues}…` : ''}`
+  : '')
+
+export function promptTraduccion(parrafos, idioma, glosario = [], contexto = null) {
+  const g = textoGlosario(glosario)
   return [
-    { role: 'system', content: `Eres un traductor científico profesional. Traduce al ${IDIOMAS[idioma] || idioma} con precisión técnica y estilo natural. Conserva fórmulas, unidades, cifras, nombres propios y referencias tal cual. No añadas comentarios.` },
-    { role: 'user', content: `${g ? `Usa este glosario obligatorio:\n${g}\n\n` : ''}Traduce cada párrafo y responde con el mismo formato numerado «[n] texto», un párrafo por número, sin omitir ninguno:\n\n${parrafos.map((p, i) => `[${i + 1}] ${p}`).join('\n\n')}` },
+    { role: 'system', content: `Eres un traductor científico profesional. Traduces al ${IDIOMAS[idioma] || idioma} con precisión técnica y estilo natural.\n${reglas(idioma)}` },
+    { role: 'user', content: `${g ? `Glosario obligatorio (usa siempre esta traducción cuando el término aparezca con ese sentido):\n${g}\n\n` : ''}Traduce cada párrafo y responde con el mismo formato numerado «[n] texto», un párrafo por número, sin omitir ninguno:\n\n${parrafos.map((p, i) => `[${i + 1}] ${p}`).join('\n\n')}${textoContexto(contexto)}` },
   ]
 }
 
-/** Pide fusionar varias traducciones candidatas en una sola, la mejor. */
-export function promptFusion(parrafos, candidatas, idioma, glosario = []) {
-  const g = glosario.filter((x) => x.origen && x.destino).map((x) => `- ${x.origen} → ${x.destino}`).join('\n')
+/** Fusiona varias traducciones candidatas en una sola, la mejor (con una sola, la revisa y corrige). */
+export function promptFusion(parrafos, candidatas, idioma, glosario = [], contexto = null) {
+  const g = textoGlosario(glosario)
   const bloque = (lista) => lista.map((t, i) => `[${i + 1}] ${t}`).join('\n\n')
+  const una = candidatas.length === 1
   return [
-    { role: 'system', content: `Eres un revisor experto de traducciones científicas al ${IDIOMAS[idioma] || idioma}. Comparas varias traducciones del mismo texto y escribes la versión final: fiel al original, con la terminología técnica correcta y redacción natural. Conserva fórmulas, unidades, cifras, nombres propios y referencias. No añadas comentarios.` },
-    { role: 'user', content: `${g ? `Glosario obligatorio:\n${g}\n\n` : ''}ORIGINAL:\n${bloque(parrafos)}\n\n${candidatas.map((c, k) => `TRADUCCIÓN ${String.fromCharCode(65 + k)}:\n${bloque(c)}`).join('\n\n')}\n\nPara cada párrafo, toma lo mejor de las traducciones (corrige errores de sentido, omisiones y términos) y responde solo con la versión final en el formato numerado «[n] texto», un párrafo por número, sin omitir ninguno.` },
+    { role: 'system', content: `Eres un revisor experto de traducciones científicas al ${IDIOMAS[idioma] || idioma}. ${una ? 'Revisas una traducción y escribes la versión final corregida' : 'Comparas varias traducciones del mismo texto y escribes la versión final'}: fiel al original, con la terminología técnica correcta y redacción natural.\n${reglas(idioma)}` },
+    { role: 'user', content: `${g ? `Glosario obligatorio:\n${g}\n\n` : ''}ORIGINAL:\n${bloque(parrafos)}\n\n${una ? `TRADUCCIÓN:\n${bloque(candidatas[0])}` : candidatas.map((c, k) => `TRADUCCIÓN ${String.fromCharCode(65 + k)}:\n${bloque(c)}`).join('\n\n')}\n\nPara cada párrafo, ${una ? 'corrige errores de sentido, omisiones, terminología y glosario' : 'toma lo mejor de las traducciones (corrige errores de sentido, omisiones y términos)'} y responde solo con la versión final en el formato numerado «[n] texto», un párrafo por número, sin omitir ninguno.${textoContexto(contexto)}` },
   ]
 }
 
 /** ¿Se combinan varios proveedores? (motor integrado con 2 o más proveedores listos y la opción activada) */
 export const combinando = (cfg) => cfg.modo === 'integrado' && cfg.combinar !== false && proveedoresActivos(cfg).length > 1
 
-/** Traduce un lote. Con «combinar», varios proveedores traducen a la vez y uno fusiona lo mejor de cada uno. */
-async function traducirLote(cfg, grupo, { idioma, glosario, signal, alAvisar = () => {} }) {
-  const pedido = promptTraduccion(grupo, idioma, glosario)
-  if (!combinando(cfg)) return leerNumerados(await conversar(cfg, pedido, { signal, alAvisar }), grupo.length)
-  const resp = await respuestasVarias(cfg, pedido, { signal, temperatura: 0.2, alAvisar })
-  const candidatas = resp.map((r) => leerNumerados(r.texto, grupo.length)).filter((c) => c.filter(Boolean).length >= grupo.length / 2)
-  if (!candidatas.length) return leerNumerados(await conversar(cfg, pedido, { signal, alAvisar }), grupo.length)
-  if (candidatas.length === 1) return candidatas[0]
-  alAvisar(`Combinando ${candidatas.length} traducciones (${resp.map((r) => r.proveedor).join(', ')})…`)
+/** DeepL activado: «revisar» (DeepL traduce y la IA revisa o combina), «solo» (solo DeepL) o «no». */
+export const usoDeepl = (cfg) => (cfg.deepl?.clave ? cfg.deepl.uso || 'revisar' : 'no')
+
+/** Si faltan párrafos en la respuesta, los vuelve a pedir una vez (validación 1:1, como translate-book). */
+async function completar(cfg, grupo, leidos, { idioma, glosario, signal, alAvisar, contexto }) {
+  const faltan = leidos.map((t, i) => (t ? -1 : i)).filter((i) => i >= 0)
+  if (!faltan.length || faltan.length === grupo.length) return leidos
   try {
-    const final = leerNumerados(await conversar(cfg, promptFusion(grupo, candidatas, idioma, glosario), { signal, temperatura: 0.1, alAvisar }), grupo.length)
-    return final.map((t, j) => t || candidatas.find((c) => c[j])?.[j] || '')
+    alAvisar(`Faltaban ${faltan.length} párrafo(s); los vuelvo a pedir…`)
+    const sub = faltan.map((i) => grupo[i])
+    const r = leerNumerados(await conversar(cfg, promptTraduccion(sub, idioma, glosario, contexto), { signal, alAvisar }), sub.length)
+    const out = [...leidos]
+    faltan.forEach((i, k) => { out[i] = r[k] })
+    return out
   } catch (e) {
     if (signal?.aborted) throw e
+    return leidos
+  }
+}
+
+/**
+ * Traduce un lote. Con «combinar», varios proveedores traducen a la vez y uno fusiona lo mejor de cada uno.
+ * Con DeepL, su traducción entra como candidata y la IA la revisa (o se usa tal cual en el modo «solo»).
+ */
+async function traducirLote(cfg, grupo, { idioma, glosario, signal, alAvisar = () => {}, contexto }) {
+  const glos = glosarioDe(glosario, grupo)
+  const opc = { idioma, glosario: glos, signal, alAvisar, contexto }
+  const pedido = promptTraduccion(grupo, idioma, glos, contexto)
+  const candidatas = []
+  let deepl = null
+  if (usoDeepl(cfg) !== 'no') {
+    try {
+      const { traducirDeepl } = await import('./deepl.js')
+      alAvisar('Traduciendo con DeepL…')
+      deepl = await traducirDeepl(cfg.deepl.clave, grupo, idioma, { contexto: [contexto?.antes, contexto?.despues].filter(Boolean).join('\n') })
+      if (usoDeepl(cfg) === 'solo') return deepl
+      candidatas.push(deepl)
+      alAvisar('DeepL listo; la IA revisa la traducción…')
+    } catch (e) {
+      if (signal?.aborted) throw e
+      alAvisar(`${e.message} Sigo solo con la IA.`)
+    }
+  }
+  try {
+    if (combinando(cfg)) {
+      const resp = await respuestasVarias(cfg, pedido, { signal, temperatura: 0.2, alAvisar })
+      candidatas.push(...resp.map((r) => leerNumerados(r.texto, grupo.length)).filter((c) => c.filter(Boolean).length >= grupo.length / 2))
+      if (candidatas.length > 1) alAvisar(`Combinando ${candidatas.length} traducciones (${[deepl && 'DeepL', ...resp.map((r) => r.proveedor)].filter(Boolean).join(', ')})…`)
+    }
+    if (!candidatas.length) return await completar(cfg, grupo, leerNumerados(await conversar(cfg, pedido, { signal, alAvisar }), grupo.length), opc)
+    if (candidatas.length === 1 && !deepl) return await completar(cfg, grupo, candidatas[0], opc)
+    const final = leerNumerados(await conversar(cfg, promptFusion(grupo, candidatas, idioma, glos, contexto), { signal, temperatura: 0.1, alAvisar }), grupo.length)
+    return final.map((t, j) => t || candidatas.find((c) => c[j])?.[j] || '')
+  } catch (e) {
+    if (signal?.aborted || !candidatas.length) throw e
+    if (deepl && e.config) alAvisar('Sin motor de IA configurado: uso la traducción de DeepL.')
     return candidatas[0]
   }
 }
 
-export async function traducirParrafos(cfg, parrafos, { idioma = 'es', glosario = [], signal, alProgreso = () => {}, alAvisar } = {}) {
+const cola = (t, n = 300) => (t.length > n ? t.slice(-n) : t)
+const cabeza = (t, n = 300) => (t.length > n ? t.slice(0, n) : t)
+
+/**
+ * Traduce los párrafos de una página. `contexto` = { antes, despues }: texto de las páginas vecinas que el
+ * modelo ve como referencia (no lo traduce). Entre lotes de la misma página se pasa el contexto vecino.
+ */
+export async function traducirParrafos(cfg, parrafos, { idioma = 'es', glosario = [], signal, alProgreso = () => {}, alAvisar, contexto = {} } = {}) {
   const grupos = lotes(parrafos)
   const out = []
   for (let i = 0; i < grupos.length; i++) {
     alProgreso(i, grupos.length)
-    const leidos = await traducirLote(cfg, grupos[i], { idioma, glosario, signal, alAvisar })
+    const ctx = {
+      antes: i ? cola(grupos[i - 1].join('\n')) : cola(contexto.antes || ''),
+      despues: i < grupos.length - 1 ? cabeza(grupos[i + 1].join('\n')) : cabeza(contexto.despues || ''),
+    }
+    const leidos = await traducirLote(cfg, grupos[i], { idioma, glosario, signal, alAvisar, contexto: ctx })
     out.push(...leidos.map((t, j) => t || grupos[i][j]))
   }
   alProgreso(grupos.length, grupos.length)
   return out
+}
+
+/**
+ * Glosario del documento (paso «Build Glossary» de translate-book): términos técnicos, siglas y nombres
+ * que deben traducirse siempre igual en todo el documento. Devuelve [{ origen, destino }].
+ */
+export async function terminosDocumento(cfg, muestra, idioma, { signal, alAvisar } = {}) {
+  const texto = muestra.join('\n').slice(0, 9000)
+  const r = await conversar(cfg, [
+    { role: 'system', content: 'Eres terminólogo científico. Respondes solo con JSON válido.' },
+    { role: 'user', content: `Del siguiente texto, extrae hasta 30 términos técnicos, nombres de métodos, siglas y nombres propios que deban traducirse siempre igual al ${IDIOMAS[idioma] || idioma} en todo el documento. Usa la traducción establecida en la literatura científica; si un término o sigla no se traduce, deja el destino igual. No incluyas palabras comunes.\nResponde solo: {"terminos":[{"origen":"…","destino":"…"}]}\n\nTEXTO:\n${texto}` },
+  ], { signal, temperatura: 0.1, alAvisar })
+  const lista = leerJson(r)?.terminos
+  if (!Array.isArray(lista)) return []
+  const vistos = new Set()
+  return lista
+    .map((x) => ({ origen: String(x?.origen || '').trim(), destino: String(x?.destino || '').trim() }))
+    .filter((x) => x.origen && x.destino && x.origen.length <= 80 && !vistos.has(x.origen.toLowerCase()) && vistos.add(x.origen.toLowerCase()))
 }

@@ -9,6 +9,7 @@ import { AJUSTES_LIBROS, ZLIB_OFICIAL, ajustesLibros, conectadoZ, cuotaZ, entrar
 import { TorHttp, nativo as esNativo } from '../red.js'
 import { registerPlugin } from '@capacitor/core'
 import { useTor } from './LiteraturaLibros.jsx'
+import { usoDeepl as cuotaDeepl } from '../deepl.js'
 
 const nativo = () => !!window.Capacitor?.isNativePlatform?.()
 const Termux = registerPlugin('Termux')
@@ -58,6 +59,8 @@ export default function Ajustes({ ajustes, setAjustes }) {
         : a.modo === 'telefono' && nativo()
           ? <MotorTelefono a={a} set={set} guardar={guardar} avisar={avisar} />
           : <><MotorPc a={a} set={set} guardar={guardar} avisar={avisar} /><InstalarPc avisar={avisar} /></>}
+
+      <AjustesDeepl a={a} set={set} guardar={guardar} avisar={avisar} />
 
       <AjustesLiteratura />
 
@@ -538,6 +541,50 @@ function MotorIntegrado({ a, set, guardar, avisar }) {
         <div className="fila">
           <button className="btn primario" onClick={() => guardar(a, listos.length ? `Motor integrado listo con ${listos.length} proveedor(es).` : 'Guardado. Añade al menos una clave o activa Pollinations.')}>Guardar motor</button>
         </div>
+      </div>
+    </div>
+  )
+}
+
+// ------------------------------------------------------------------ DeepL
+
+function AjustesDeepl({ a, set, guardar, avisar }) {
+  const d = a.deepl || { clave: '', uso: 'revisar' }
+  const [ver, setVer] = useState(false)
+  const [uso, setUso] = useState(null)
+  const [probando, setProbando] = useState(false)
+  const setD = (k, v) => set('deepl', { ...d, [k]: v })
+  const probar = async () => {
+    if (!d.clave.trim()) return avisar('Pega tu clave de la API de DeepL.', 'error')
+    setProbando(true)
+    try {
+      const u = await cuotaDeepl(d.clave)
+      setUso(u)
+      guardar(a, `DeepL conectado: ${u.usados.toLocaleString()} de ${u.limite.toLocaleString()} caracteres usados este mes.`)
+    } catch (e) { avisar(e.message, 'error', 8000) } finally { setProbando(false) }
+  }
+  return (
+    <div className="caja">
+      <div className="caja-cab"><Sparkles size={16} /> DeepL (opcional)</div>
+      <div className="caja-cuerpo col">
+        <p className="tenue">DeepL traduce el texto y la IA lo revisa con tu glosario y el contexto de las páginas vecinas. El plan gratuito de la API de DeepL da 500 000 caracteres al mes.{!nativo() && ' DeepL no admite llamadas desde el navegador: funciona en la app Android.'}</p>
+        <label className="campo"><span>Clave de la API de DeepL</span>
+          <div className="fila nowrap">
+            <input className="entrada" type={ver ? 'text' : 'password'} autoComplete="off" value={d.clave || ''} onChange={(e) => setD('clave', e.target.value)} placeholder="xxxxxxxx-xxxx-…:fx" />
+            <button className="btn chico" aria-label={ver ? 'Ocultar' : 'Mostrar'} onClick={() => setVer(!ver)}>{ver ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+          </div>
+        </label>
+        <label className="campo"><span>Cómo usar DeepL</span>
+          <div className="segmentos">
+            {[['revisar', 'DeepL + revisión IA'], ['solo', 'Solo DeepL'], ['no', 'Desactivado']].map(([k, t]) => <button key={k} className={(d.uso || 'revisar') === k ? 'on' : ''} onClick={() => setD('uso', k)}>{t}</button>)}
+          </div>
+        </label>
+        {uso && <div className="col"><Progreso valor={uso.limite ? (uso.usados / uso.limite) * 100 : 0} /><small className="tenue">{uso.usados.toLocaleString()} / {uso.limite.toLocaleString()} caracteres este mes</small></div>}
+        <div className="fila">
+          <button className="btn chico primario" disabled={probando} onClick={probar}>{probando ? <Loader2 size={14} className="girar" /> : <Check size={14} />}Probar y guardar</button>
+          <button className="btn chico" onClick={() => abrirFuera('https://www.deepl.com/es/pro-api')}><ExternalLink size={14} />Clave gratuita</button>
+        </div>
+        <small className="tenue">La clave se guarda solo en este dispositivo.</small>
       </div>
     </div>
   )
