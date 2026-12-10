@@ -1,0 +1,11 @@
+{
+  "name": "Puente Científico",
+  "short_name": "Puente",
+  "description": "Leer, traducir y encontrar literatura científica con FreeLLMAPI.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f0e9",
+  "theme_color": "#ff3d00",
+  "icons": [{ "src": "icono.svg", "sizes": "any", "type": "image/svg+xml" }, { "src": "icono-512.png", "sizes": "512x512", "type": "image/png" }]
+}

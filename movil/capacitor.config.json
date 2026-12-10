@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.humanx123.puentecientifico",
+  "appName": "Puente Científico",
+  "webDir": "dist",
+  "server": { "androidScheme": "https", "cleartext": true },
+  "android": { "allowMixedContent": true, "backgroundColor": "#f2f0e9" },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}

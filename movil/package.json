@@ -1,0 +1,33 @@
+{
+  "name": "puente-cientifico-movil",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Puente Científico web y Android: biblioteca PDF, traducción, asistente y literatura con FreeLLMAPI como motor de IA.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "pages": "vite build --outDir ../docs/app --emptyOutDir",
+    "preview": "vite preview --host",
+    "test": "node --test test/*.test.mjs",
+    "android": "vite build && npx cap sync android"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@fontsource/archivo-black": "^5.1.0",
+    "@fontsource/jetbrains-mono": "^5.1.1",
+    "@fontsource/space-grotesk": "^5.1.0",
+    "lucide-react": "^0.468.0",
+    "pdfjs-dist": "^4.10.38",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^5.4.11"
+  }
+}

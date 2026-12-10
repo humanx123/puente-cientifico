@@ -1,0 +1,77 @@
+// Almacenamiento local (IndexedDB): los PDF, sus datos y las traducciones viven solo en este dispositivo.
+const NOMBRE = 'puente-cientifico'
+let _db
+
+function abrir() {
+  if (_db) return _db
+  _db = new Promise((ok, mal) => {
+    const req = indexedDB.open(NOMBRE, 1)
+    req.onupgradeneeded = () => {
+      const db = req.result
+      db.createObjectStore('docs', { keyPath: 'id' })
+      db.createObjectStore('archivos')
+      db.createObjectStore('traducciones')
+    }
+    req.onsuccess = () => ok(req.result)
+    req.onerror = () => mal(req.error)
+  })
+  return _db
+}
+
+async function op(almacen, modo, fn) {
+  const db = await abrir()
+  return new Promise((ok, mal) => {
+    const tx = db.transaction(almacen, modo)
+    const req = fn(tx.objectStore(almacen))
+    tx.oncomplete = () => ok(req?.result)
+    tx.onerror = () => mal(tx.error)
+    tx.onabort = () => mal(tx.error || new Error('Sin espacio de almacenamiento'))
+  })
+}
+
+export const listarDocs = async () => (await op('docs', 'readonly', (s) => s.getAll())).sort((a, b) => (b.abierto || b.agregado) - (a.abierto || a.agregado))
+export const leerDoc = (id) => op('docs', 'readonly', (s) => s.get(id))
+export const guardarDoc = (doc) => op('docs', 'readwrite', (s) => s.put(doc))
+export const leerArchivo = (id) => op('archivos', 'readonly', (s) => s.get(id))
+
+export async function agregarDoc(doc, bytes) {
+  await op('archivos', 'readwrite', (s) => s.put(bytes, doc.id))
+  await guardarDoc(doc)
+  return doc
+}
+
+export async function borrarDoc(id) {
+  await op('docs', 'readwrite', (s) => s.delete(id))
+  await op('archivos', 'readwrite', (s) => s.delete(id))
+  const db = await abrir()
+  await new Promise((ok) => {
+    const tx = db.transaction('traducciones', 'readwrite')
+    tx.objectStore('traducciones').delete(IDBKeyRange.bound(`${id}:`, `${id}:￿`))
+    tx.oncomplete = ok
+    tx.onerror = ok
+  })
+}
+
+const clave = (id, pagina, idioma) => `${id}:${pagina}:${idioma}`
+export const leerTraduccion = (id, pagina, idioma) => op('traducciones', 'readonly', (s) => s.get(clave(id, pagina, idioma)))
+export const guardarTraduccion = (id, pagina, idioma, datos) => op('traducciones', 'readwrite', (s) => s.put(datos, clave(id, pagina, idioma)))
+
+// ------------------------------------------------------------ preferencias
+const PREF = 'pc.'
+export function leerPref(k, def) {
+  try { const v = localStorage.getItem(PREF + k); return v === null ? def : JSON.parse(v) } catch { return def }
+}
+export function guardarPref(k, v) {
+  try { localStorage.setItem(PREF + k, JSON.stringify(v)) } catch { /* sin almacenamiento */ }
+}
+
+export const AJUSTES_INICIALES = {
+  url: import.meta.env?.DEV ? '/freellmapi' : '',
+  clave: '',
+  modelo: 'auto',
+  idioma: 'es',
+  espera: 120,
+  tema: 'claro',
+}
+
+export const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8)

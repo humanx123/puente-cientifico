@@ -183,6 +183,24 @@ Descarga `PuenteCientifico-Setup-<versión>.exe` desde [Releases](https://github
 
 ---
 
+## Versión web y Android (FreeLLMAPI)
+
+Además de la app de escritorio hay una versión ligera para el navegador y para Android (carpeta `movil/`). Usa **FreeLLMAPI** como motor de IA: traduce página a página con glosario, resume y responde preguntas sobre el PDF. La literatura sale de OpenAlex (acceso abierto). Los PDF, traducciones y ajustes se guardan solo en el dispositivo.
+
+- **Android:** descarga `PuenteCientifico-movil-<versión>.apk` desde [Releases](https://github.com/humanx123/puente-cientifico/releases/latest). Para conectar con FreeLLMAPI en tu PC: en el icono de FreeLLMAPI de la bandeja activa **«Permitir acceso LAN (0.0.0.0)»**. Luego escribe en la app la IP del PC (`ipconfig` → «Dirección IPv4»; puerto 31415) y la clave unificada, o pulsa «Obtener clave con mi cuenta». El teléfono y el PC deben estar en la misma Wi-Fi.
+- **Web:** https://humanx123.github.io/puente-cientifico/app/ — para usarla con FreeLLMAPI en el mismo PC, autoriza la página una vez y reinicia FreeLLMAPI:
+
+  ```powershell
+  [Environment]::SetEnvironmentVariable('DASHBOARD_ORIGINS', 'https://humanx123.github.io', 'User')
+  ```
+
+  En el navegador muchas revistas bloquean la descarga directa de PDF; en ese caso ábrelo, guárdalo e impórtalo (en Android la descarga funciona).
+- Sci-Hub, Z-Library, libros y noticias solo están en la app de escritorio.
+
+Compilar: `cd movil && npm install && npm run build && npx cap sync android && cd android && gradlew assembleRelease` (la firma lee `keystore.properties` de `PC_KEYSTORE_PROPS` o `~/keys/puente-movil/`, fuera del repo). `npm run pages` genera la web en `docs/app`.
+
+---
+
 ## Compilar desde el código
 
 **Requisitos:** Windows 10/11 x64, Node 18+, Python 3.11, Inno Setup 6.

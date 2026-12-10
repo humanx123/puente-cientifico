@@ -8,6 +8,6 @@ Integra ideas y lógica de:
 - science-hub (goldruma): agregador de avisos y noticias con etiquetas por palabras clave.
 - libgen-api-enhanced (onurhanak) y heartleo/zlib: API de Z-Library.
 """
-__version__ = "1.4.1"
+__version__ = "1.5.0"
 APP_NAME = "Puente Científico"
 APP_ID = "PuenteCientifico"
