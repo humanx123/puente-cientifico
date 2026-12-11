@@ -100,6 +100,14 @@ export default function Ajustes({ ajustes, setAjustes, estado, onNueva }) {
                   </Campo>
                 </div>
               )}
+              <div className="caja">
+                <div className="caja-cab">DeepL con rotaciÃ³n de claves</div>
+                <div className="caja-cuerpo col">
+                  <p className="tenue">Una clave por lÃ­nea. Si una alcanza su cuota o falla, se prueba la siguiente.</p>
+                  <textarea className="entrada mono" rows={4} value={(t.deepl_claves || []).join('\n')} onChange={(e) => set('traduccion', 'deepl_claves', e.target.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean))} placeholder="clave-1:fx\nclave-2:fx" />
+                  <select className="entrada" value={t.deepl_uso || 'revisar'} onChange={(e) => set('traduccion', 'deepl_uso', e.target.value)}><option value="revisar">DeepL + revisiÃ³n IA</option><option value="solo">Solo DeepL</option><option value="no">Desactivado</option></select>
+                </div>
+              </div>
               <datalist id="modelos">{modelos.map((m) => <option key={m} value={m} />)}</datalist>
               {modelos.length > 0 && <div className="chips">{modelos.slice(0, 60).map((m) => <button key={m} className="chip" onClick={() => set('traduccion', { ollama: 'ollama_modelo', freellmapi: 'freellmapi_modelo' }[t.proveedor] || 'openai_modelo', m)}>{m}</button>)}</div>}
               <div className="form-rejilla">

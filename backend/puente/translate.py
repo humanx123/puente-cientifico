@@ -18,6 +18,7 @@ import uuid
 from pathlib import Path
 
 import fitz
+import requests
 
 from . import db, glossary, library, llm
 from .config import EXPORT_DIR, TRANSLATED_DIR, load_settings
@@ -218,9 +219,33 @@ def _limpiar_salida(original: str, traducido: str) -> str:
     return t
 
 
+def _deepl_traducir(textos: list[str], origen: str, destino: str, claves: list[str]) -> list[str]:
+    """DeepL con rotación: una clave agotada no detiene la traducción."""
+    target = {"es": "ES", "en": "EN-US", "pt": "PT-BR", "fr": "FR", "de": "DE", "it": "IT"}.get(destino, destino.upper())
+    for clave in [str(x).strip() for x in claves if str(x).strip()]:
+        base = "https://api-free.deepl.com" if clave.endswith(":fx") else "https://api.deepl.com"
+        try:
+            r = requests.post(f"{base}/v2/translate", headers={"Authorization": f"DeepL-Auth-Key {clave}"}, data=[("text", x) for x in textos] + [("target_lang", target)], timeout=60)
+            if r.status_code == 200:
+                out = [str(x.get("text", "")) for x in r.json().get("translations", [])]
+                if len(out) == len(textos): return out
+            if r.status_code not in (403, 429, 456): r.raise_for_status()
+        except requests.RequestException:
+            continue
+    raise TranslateError("Todas las claves de DeepL fallaron o agotaron cuota.")
+
+
 def traducir_textos(textos: list[str], origen: str, destino: str, terminos_todos: list[list[str]],
                     cfg: dict | None = None) -> list[str]:
     cfg = cfg or llm.config_activa("traduccion")
+    claves = cfg.get("deepl_claves") or ([cfg.get("deepl_clave")] if cfg.get("deepl_clave") else [])
+    if claves and cfg.get("deepl_uso", "revisar") in ("solo", "revisar"):
+        try:
+            resultado = _deepl_traducir(textos, origen, destino, claves)
+            if cfg.get("deepl_uso") == "solo": return resultado
+            textos = resultado
+        except TranslateError:
+            if cfg.get("deepl_uso") == "solo": raise
     terminos = glossary.coincidencias(" ".join(textos), terminos_todos)
     sistema = _prompt_sistema(origen, destino, terminos)
     usuario = json.dumps({"segmentos": textos}, ensure_ascii=False)

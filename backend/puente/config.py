@@ -53,6 +53,8 @@ DEFAULT_SETTINGS = {
         "glosarios_activos": [],
         "proxy_modo": "sistema",  # sistema | directo | manual
         "proxy_url": "",
+        "deepl_claves": [],
+        "deepl_uso": "revisar",
     },
     "asistente": {
         "proveedor": "",  # vacío = el mismo que traducción
