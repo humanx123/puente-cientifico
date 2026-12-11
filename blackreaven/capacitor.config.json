@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.humanx123.blackreavenebooks",
+  "appName": "Blackreaven for free e-Books",
+  "webDir": "dist",
+  "server": { "androidScheme": "https", "cleartext": true },
+  "android": { "allowMixedContent": true, "backgroundColor": "#101018" },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}

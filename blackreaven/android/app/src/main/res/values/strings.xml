@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Blackreaven for free e-Books</string>
+    <string name="title_activity_main">Blackreaven for free e-Books</string>
+    <string name="package_name">io.github.humanx123.blackreavenebooks</string>
+    <string name="custom_url_scheme">io.github.humanx123.blackreavenebooks</string>
+</resources>
