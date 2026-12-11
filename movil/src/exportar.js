@@ -21,7 +21,7 @@ export async function paginasTraducidas(doc, idioma) {
 export async function crearArchivo(formato, { doc, idioma, bilingue }) {
   const paginas = await paginasTraducidas(doc, idioma)
   if (!paginas.length) throw new Error('Todavía no hay páginas traducidas para exportar.')
-  const datos = { titulo: doc.titulo, autores: doc.autores || '', idioma, paginas, bilingue, totalOriginal: doc.paginas }
+  const datos = { titulo: doc.titulo, autores: doc.autores || '', idioma, paginas, bilingue, totalOriginal: doc.paginas, portada: doc.portada || '' }
   const sufijo = bilingue ? '_bilingue' : `_${idioma}`
   if (formato === 'epub') return { nombre: nombreArchivo(doc.titulo + sufijo, 'epub'), tipo: 'application/epub+zip', bytes: crearEpub(datos), paginas: paginas.length }
   return { nombre: nombreArchivo(doc.titulo + sufijo, 'pdf'), tipo: 'application/pdf', bytes: await crearPdf(datos), paginas: paginas.length }
@@ -35,7 +35,7 @@ const aBase64 = (bytes) => {
   return btoa(s)
 }
 
-async function crearPdf({ titulo, autores, paginas, bilingue, totalOriginal }) {
+async function crearPdf({ titulo, autores, paginas, bilingue, totalOriginal, portada = '' }) {
   const { jsPDF } = await import('jspdf')
   const [n, b] = await Promise.all([fuenteNormal, fuenteNegrita].map((u) => fetch(u).then((r) => r.arrayBuffer())))
   const pdf = new jsPDF({ unit: 'mm', format: 'a5', compress: true })
@@ -58,6 +58,7 @@ async function crearPdf({ titulo, autores, paginas, bilingue, totalOriginal }) {
   pdf.text(`${bilingue ? 'Edición bilingüe' : 'Traducción'} · ${paginas.length}${totalOriginal ? ` de ${totalOriginal}` : ''} páginas traducidas`, W / 2, y, { align: 'center' })
   pdf.text(`Puente Científico · ${new Date().toISOString().slice(0, 10)}`, W / 2, y + 6, { align: 'center' })
   pdf.setTextColor(0)
+  if (portada) { try { pdf.addImage(portada, 'JPEG', M, 16, ancho, 34, undefined, 'FAST') } catch { /* portada opcional */ } }
 
   // Índice: se reservan sus páginas y se rellena al final con enlaces
   const indice = indiceLibro(paginas)

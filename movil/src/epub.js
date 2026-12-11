@@ -90,19 +90,22 @@ h1{font-size:1.4em}h2{font-size:1.2em}h3{font-size:1.05em}
  * paginas: [{ pagina, parrafos: [traducido], original: [texto] }] ordenadas.
  * Devuelve los bytes del .epub.
  */
-export function crearEpub({ titulo, autores = '', idioma = 'es', paginas, bilingue = false, totalOriginal = 0, fecha = new Date() }) {
+export function crearEpub({ titulo, autores = '', idioma = 'es', paginas, bilingue = false, totalOriginal = 0, fecha = new Date(), portada = '' }) {
   const id = `urn:uuid:${'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => ((Math.random() * 16) | 0).toString(16))}`
   const indice = indiceLibro(paginas)
   const porPagina = new Map()
   indice.forEach((e, k) => { if (!porPagina.has(e.pagina)) porPagina.set(e.pagina, new Map()); porPagina.get(e.pagina).set(e.i, { ...e, k }) })
   const xhtml = (t, cuerpo) => `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${idioma}" lang="${idioma}"><head><meta charset="UTF-8"/><title>${esc(t)}</title><link rel="stylesheet" type="text/css" href="estilo.css"/></head><body>${cuerpo}</body></html>`
 
+  const imagen = portada ? portada.split(',')[1] : ''
   const archivos = [
     { nombre: 'mimetype', datos: 'application/epub+zip' },
     { nombre: 'META-INF/container.xml', datos: '<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>' },
     { nombre: 'OEBPS/estilo.css', datos: CSS },
     { nombre: 'OEBPS/portada.xhtml', datos: xhtml(titulo, `<section class="portada" epub:type="titlepage"><h1>${esc(titulo)}</h1>${autores ? `<p>${esc(autores)}</p>` : ''}<p class="tenue">${bilingue ? 'Edición bilingüe' : 'Traducción'} · ${paginas.length}${totalOriginal ? ` de ${totalOriginal}` : ''} páginas traducidas</p><p class="tenue">Puente Científico · ${fecha.toISOString().slice(0, 10)}</p></section>`) },
   ]
+  if (imagen) archivos.push({ nombre: 'OEBPS/portada.jpg', datos: Uint8Array.from(atob(imagen), (c) => c.charCodeAt(0)) })
+  if (imagen) archivos[3].datos = archivos[3].datos.replace('<h1>', '<img src="portada.jpg" alt="Portada" style="max-width:90%;max-height:55vh"/><h1>')
 
   for (const p of paginas) {
     const marcas = porPagina.get(p.pagina) || new Map()
@@ -135,9 +138,10 @@ export function crearEpub({ titulo, autores = '', idioma = 'es', paginas, biling
   const ncx = `<?xml version="1.0" encoding="UTF-8"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="${id}"/></head><docTitle><text>${esc(titulo)}</text></docTitle><navMap>${indice.map((e, k) => `<navPoint id="n${k}" playOrder="${k + 1}"><navLabel><text>${esc(e.texto.slice(0, 120))}</text></navLabel><content src="${destino(e, k)}"/></navPoint>`).join('')}</navMap></ncx>`
   archivos.push({ nombre: 'OEBPS/toc.ncx', datos: ncx })
 
+  const portadaManifest = imagen ? '<item id="portada-img" href="portada.jpg" media-type="image/jpeg" properties="cover-image"/>' : ''
   const items = paginas.map((p) => `<item id="p${p.pagina}" href="${archivoPag(p.pagina)}" media-type="application/xhtml+xml"/>`).join('')
   const spine = paginas.map((p) => `<itemref idref="p${p.pagina}"/>`).join('')
-  const opf = `<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="${idioma}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${id}</dc:identifier><dc:title>${esc(titulo)}</dc:title>${autores ? `<dc:creator>${esc(autores)}</dc:creator>` : ''}<dc:language>${idioma}</dc:language><dc:contributor>Puente Científico</dc:contributor><meta property="dcterms:modified">${fecha.toISOString().replace(/\.\d+Z$/, 'Z')}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="estilo.css" media-type="text/css"/><item id="portada" href="portada.xhtml" media-type="application/xhtml+xml"/>${items}</manifest><spine toc="ncx"><itemref idref="portada"/><itemref idref="nav"/>${spine}</spine></package>`
+  const opf = `<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="${idioma}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${id}</dc:identifier><dc:title>${esc(titulo)}</dc:title>${autores ? `<dc:creator>${esc(autores)}</dc:creator>` : ''}<dc:language>${idioma}</dc:language><dc:contributor>Puente Científico</dc:contributor><meta property="dcterms:modified">${fecha.toISOString().replace(/\.\d+Z$/, 'Z')}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="estilo.css" media-type="text/css"/><item id="portada" href="portada.xhtml" media-type="application/xhtml+xml"/>${portadaManifest}${items}</manifest><spine toc="ncx"><itemref idref="portada"/><itemref idref="nav"/>${spine}</spine></package>`
   archivos.push({ nombre: 'OEBPS/content.opf', datos: opf })
   return crearZip(archivos)
 }

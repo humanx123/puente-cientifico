@@ -21,8 +21,17 @@ export async function datosPdf(bytes, nombreArchivo = '') {
   } catch { /* sin metadatos */ }
   if (!titulo || /^(untitled|microsoft word|document)/i.test(titulo)) titulo = nombreArchivo.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim() || 'Documento sin título'
   const paginas = pdf.numPages
+  let portada = ''
+  try {
+    const page = await pdf.getPage(1)
+    const viewport = page.getViewport({ scale: 0.7 })
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height)
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
+    portada = canvas.toDataURL('image/jpeg', 0.82)
+  } catch { /* portada opcional */ }
   await pdf.destroy()
-  return { titulo, autores, paginas }
+  return { titulo, autores, paginas, portada }
 }
 
 export async function dibujarPagina(pdf, num, lienzo, ancho) {

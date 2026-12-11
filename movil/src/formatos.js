@@ -8,9 +8,12 @@ export function esFormatoLectura(nombre) { return /\.(pdf|epub|mobi|fb2|cbz|xps|
 export function datosLibro(bytes, nombre) {
   const formato = ext(nombre)
   if (formato === 'epub') {
-    const z = unzipSync(new Uint8Array(bytes)); const paginas = Object.values(z).filter((b, i) => Object.keys(z)[i].match(/\.(xhtml|html?)$/i)).map((b) => parrafos(limpio(strFromU8(b)))).filter((p) => p.length)
+    const z = unzipSync(new Uint8Array(bytes)); const nombres = Object.keys(z)
+    const portadaNombre = nombres.find((n) => /cover|portada/i.test(n) && /\.(jpe?g|png|webp)$/i.test(n)) || nombres.find((n) => /\.(jpe?g|png|webp)$/i.test(n))
+    const portada = portadaNombre ? `data:${/\.png$/i.test(portadaNombre) ? 'image/png' : /\.webp$/i.test(portadaNombre) ? 'image/webp' : 'image/jpeg'};base64,${bytes64(z[portadaNombre])}` : ''
+    const paginas = Object.values(z).filter((b, i) => nombres[i].match(/\.(xhtml|html?)$/i)).map((b) => parrafos(limpio(strFromU8(b)))).filter((p) => p.length)
     if (!paginas.length) throw new Error('El EPUB no contiene texto legible.')
-    return { titulo: String(nombre).replace(/\.epub$/i, ''), autores: '', paginas: paginas.length, formato, textos: paginas }
+    return { titulo: String(nombre).replace(/\.epub$/i, ''), autores: '', paginas: paginas.length, formato, textos: paginas, portada }
   }
   if (formato === 'fb2') {
     const texto = new TextDecoder().decode(bytes).replace(/<[^>]+>/g, '\n'); const ps = parrafos(texto); const paginas = ps.reduce((a, p, i) => { (a[Math.floor(i / 12)] ||= []).push(p); return a }, [])
@@ -19,4 +22,5 @@ export function datosLibro(bytes, nombre) {
   if (formato === 'mobi') return { titulo: String(nombre).replace(/\.mobi$/i, ''), autores: '', paginas: 1, formato, textos: [['Este archivo MOBI se guardó en la biblioteca. Para traducirlo, conviértelo a EPUB o PDF.']] }
   throw new Error(`El formato ${formato.toUpperCase()} se conserva, pero todavía no tiene lector interno.`)
 }
+function bytes64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s) }
 export function abrirLibro(doc) { return { numPages: doc.textos.length || 1, destroy: async () => {}, getPage: async (n) => ({ getTextContent: async () => ({ items: (doc.textos[n - 1] || []).map((str) => ({ str })) }) }) } }
