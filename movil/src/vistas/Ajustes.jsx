@@ -566,7 +566,9 @@ function AjustesDeepl({ a, set, guardar, avisar }) {
     try {
       const u = await cuotaDeepl(claves)
       setUso(u)
-      guardar(a, `DeepL conectado: ${u.usados.toLocaleString()} de ${u.limite.toLocaleString()} caracteres usados este mes.`)
+      const nuevo = { ...a, deepl: { ...d, claves, clave: claves[0] || '' } }
+      set('deepl', nuevo.deepl)
+      guardar(nuevo, `DeepL conectado: ${u.usados.toLocaleString()} de ${u.limite.toLocaleString()} caracteres usados este mes.`)
     } catch (e) { avisar(e.message, 'error', 8000) } finally { setProbando(false) }
   }
   return (
@@ -574,6 +576,10 @@ function AjustesDeepl({ a, set, guardar, avisar }) {
       <div className="caja-cab"><Sparkles size={16} /> DeepL (opcional)</div>
       <div className="caja-cuerpo col">
         <p className="tenue">DeepL traduce el texto y la IA lo revisa con tu glosario y el contexto de las páginas vecinas. El plan gratuito de la API de DeepL da 500 000 caracteres al mes.{!nativo() && ' DeepL no admite llamadas desde el navegador: funciona en la app Android.'}</p>
+        <label className="campo"><span>Claves DeepL para rotaciÃ³n</span>
+          <textarea className="entrada mono" rows={Math.max(2, Math.min(6, claves.length + 1))} value={claves.join('\n')} onChange={(e) => setClaves(e.target.value.split(/\r?\n/))} placeholder="Una clave por lÃ­nea" />
+          <small className="tenue">Si una agota cuota o falla, se intenta la siguiente.</small>
+        </label>
         <label className="campo"><span>Clave de la API de DeepL</span>
           <div className="fila nowrap">
             <input className="entrada" type={ver ? 'text' : 'password'} autoComplete="off" value={claves[0] || ''} onChange={(e) => setClaves([e.target.value, ...claves.slice(1)])} placeholder="xxxxxxxx-xxxx-…:fx" />
