@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { FileUp, Trash2, Search, BookOpen, Loader2 } from 'lucide-react'
 import { agregarDoc, borrarDoc, listarDocs, nuevoId } from '../datos.js'
 import { datosPdf } from '../pdf.js'
+import { datosLibro, esFormatoLectura } from '../formatos.js'
 import { Cabecera, useAviso } from '../ui.jsx'
 
 export async function importarBytes(bytes, nombre, extra = {}) {
-  const meta = await datosPdf(bytes, nombre)
+  const meta = /\.pdf$/i.test(nombre) ? await datosPdf(bytes, nombre) : datosLibro(bytes, nombre)
   const doc = { id: nuevoId(), ...meta, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)), tamano: bytes.byteLength, agregado: Date.now(), abierto: 0, pagina: 1 }
   await agregarDoc(doc, bytes)
   return doc
@@ -22,8 +23,8 @@ export default function Biblioteca({ abrirDoc, version, irA }) {
   useEffect(() => { cargar() }, [version]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const importar = async (archivos) => {
-    const lista = [...archivos].filter((f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name))
-    if (!lista.length) return avisar('Elige archivos PDF.', 'error')
+    const lista = [...archivos].filter((f) => esFormatoLectura(f.name))
+    if (!lista.length) return avisar('Elige PDF, EPUB, MOBI, FB2, CBZ, XPS u OXPS.', 'error')
     setImportando(lista.length)
     let ok = 0
     for (const f of lista) {
@@ -47,17 +48,17 @@ export default function Biblioteca({ abrirDoc, version, irA }) {
     <section className="vista" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); importar(e.dataTransfer.files) }}>
       <Cabecera eti={`biblioteca · ${docs?.length ?? 0} documentos`} titulo="Biblioteca">
         <button className="btn primario" onClick={() => entrada.current?.click()} disabled={importando > 0}>
-          {importando ? <Loader2 size={16} className="girar" /> : <FileUp size={16} />}Importar PDF
+          {importando ? <Loader2 size={16} className="girar" /> : <FileUp size={16} />}Importar libro
         </button>
         <button className="btn" onClick={() => irA('literatura')}><Search size={16} />Buscar literatura</button>
-        <input ref={entrada} type="file" accept="application/pdf,.pdf" multiple hidden onChange={(e) => { importar(e.target.files); e.target.value = '' }} />
+        <input ref={entrada} type="file" accept=".pdf,.epub,.mobi,.fb2,.cbz,.xps,.oxps" multiple hidden onChange={(e) => { importar(e.target.files); e.target.value = '' }} />
       </Cabecera>
       {docs?.length > 0 && <input className="entrada" placeholder="Filtrar por título, autor o DOI" value={filtro} onChange={(e) => setFiltro(e.target.value)} />}
       {docs && !docs.length && (
         <div className="vacio">
           <h3>Tu biblioteca está vacía</h3>
           <p>Importa PDF desde el dispositivo o búscalos en <b>Literatura</b> (OpenAlex, acceso abierto). Los archivos se guardan solo aquí.</p>
-          <button className="btn primario" onClick={() => entrada.current?.click()}><FileUp size={16} />Importar PDF</button>
+          <button className="btn primario" onClick={() => entrada.current?.click()}><FileUp size={16} />Importar libro</button>
         </div>
       )}
       <div className="rejilla">

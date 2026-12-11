@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { guardarDoc, guardarTraduccion, leerArchivo, leerDoc, leerPref, guardarPref, leerTraduccion } from '../datos.js'
 import { abrirPdf, dibujarPagina, textoPagina } from '../pdf.js'
+import { abrirLibro } from '../formatos.js'
 import { IDIOMAS, conversar, terminosDocumento, traducirParrafos } from '../motor.js'
 import { nivelTitulo } from '../epub.js'
 import { Modal, Progreso, useAviso } from '../ui.jsx'
@@ -73,7 +74,7 @@ export default function Lector({ doc: sel, cfg, glosario, irA }) {
     return nd
   }
   const verTexto = modo !== 'pdf'
-  const verPdf = libro ? modo === 'pdf' : modo !== 'traduccion'
+  const verPdf = !libro && modo !== 'traduccion'
 
   // Abrir el documento elegido
   useEffect(() => {
@@ -84,12 +85,12 @@ export default function Lector({ doc: sel, cfg, glosario, irA }) {
       try {
         const [d, bytes] = await Promise.all([leerDoc(sel.id), leerArchivo(sel.id)])
         if (!d || !bytes) throw new Error('No encontré el PDF en este dispositivo.')
-        abierto = await abrirPdf(bytes)
+        abierto = d.formato === 'pdf' ? await abrirPdf(bytes) : abrirLibro(d)
         if (!vivo) return abierto.destroy()
         docRef.current = d
         actualizarDoc({ abierto: Date.now() })
         intentadas.current = new Set()
-        setPdf(abierto); setPag(Math.min(d.pagina || 1, abierto.numPages)); setTrad(null)
+        setPdf(abierto); setLibro(d.formato !== 'pdf'); setModo(d.formato !== 'pdf' ? 'traduccion' : 'ambos'); setPag(Math.min(d.pagina || 1, abierto.numPages)); setTrad(null)
       } catch (e) { avisar(e.message, 'error') }
     })()
     // Cambiar de sección no cancela la traducción: el motor guarda cada página en IndexedDB.
@@ -223,7 +224,7 @@ export default function Lector({ doc: sel, cfg, glosario, irA }) {
     } : null,
   })
 
-  if (!sel?.id) return <section className="vista"><div className="vacio"><h3>Ningún documento abierto</h3><p>Elige un PDF de tu biblioteca.</p><button className="btn primario" onClick={() => irA('biblioteca')}>Ir a la biblioteca</button></div></section>
+  if (!sel?.id) return <section className="vista"><div className="vacio"><h3>Ningún documento abierto</h3><p>Elige un libro de tu biblioteca.</p><button className="btn primario" onClick={() => irA('biblioteca')}>Ir a la biblioteca</button></div></section>
   if (!pdf || !doc) return <section className="vista"><div className="vacio"><Loader2 className="girar" /> Abriendo…</div></section>
 
   const N = pdf.numPages
@@ -285,7 +286,7 @@ export default function Lector({ doc: sel, cfg, glosario, irA }) {
             <button className="btn mini" aria-label="Salir del modo libro" onClick={() => setLibro(false)}><X size={15} /></button>
             <span className="libro-titulo">{doc.titulo}</span>
             <div className="segmentos mini">
-              {[['traduccion', idiomaCorto], ['pdf', 'PDF']].map(([k, t]) => <button key={k} className={(k === 'pdf') === (modo === 'pdf') ? 'on' : ''} onClick={() => setModo(k)}>{t}</button>)}
+              {!libro && [['traduccion', idiomaCorto], ['pdf', 'PDF']].map(([k, t]) => <button key={k} className={(k === 'pdf') === (modo === 'pdf') ? 'on' : ''} onClick={() => setModo(k)}>{t}</button>)}
             </div>
             {trabajo
               ? <button className="btn mini peligro" aria-label="Detener" onClick={() => cancelar.current?.abort()}><Square size={13} /></button>
@@ -322,7 +323,7 @@ export default function Lector({ doc: sel, cfg, glosario, irA }) {
           <span className="num-pag"><NumPagina pag={pag} total={N} ir={irA_} /></span>
           <button className="btn mini" aria-label="Página siguiente" onClick={() => ir(1)} disabled={pag >= N}><ChevronRight size={16} /></button>
           <div className="segmentos mini">
-            {[['pdf', 'PDF'], ['ambos', 'Ambos'], ['traduccion', idiomaCorto]].map(([k, t]) => <button key={k} className={modo === k ? 'on' : ''} onClick={() => setModo(k)}>{t}</button>)}
+            {(libro ? [['traduccion', idiomaCorto]] : [['pdf', 'PDF'], ['ambos', 'Ambos'], ['traduccion', idiomaCorto]]).map(([k, t]) => <button key={k} className={modo === k ? 'on' : ''} onClick={() => setModo(k)}>{t}</button>)}
           </div>
           <span className="hueco" />
           {trabajo

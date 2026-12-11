@@ -105,7 +105,7 @@ function Articulos({ cfg, alAgregar, abrirDoc, irA }) {
             ? <button className="btn chico primario" onClick={() => abrirDoc(b.slice(3))}>Abrir en el lector</button>
             : <button className="btn chico primario" disabled={!!b} onClick={() => agregar(o)}>{b ? <Loader2 size={14} className="girar" /> : <Download size={14} />}Añadir PDF</button>)}
           {o.resumen && !resumenes[o.id] && <button className="btn chico" onClick={() => resumir(o)}><Languages size={14} />Resumen en {IDIOMAS[cfg.idioma]}</button>}
-          {o.enlace && <button className="btn chico" onClick={() => abrirFuera(o.enlace)}><ExternalLink size={14} />Ver</button>}
+          {o.enlace && !o.pdf && <button className="btn chico" onClick={async () => { await navigator.clipboard?.writeText(o.enlace); avisar('Enlace copiado; no se abrió ninguna página externa.', 'info') }}><ExternalLink size={14} />Copiar enlace</button>}
         </div>
       </article>
     )
