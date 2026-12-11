@@ -101,11 +101,12 @@ export default function Ajustes({ ajustes, setAjustes, estado, onNueva }) {
                 </div>
               )}
               <div className="caja">
-                <div className="caja-cab">DeepL con rotaciÃ³n de claves</div>
-                <div className="caja-cuerpo col">
+                <div className="caja-cab">DeepL con rotación de claves</div>
+                <div className="caja-cuerpo col deepl-rotacion">
+                  <p className="tenue texto-deepl-correcto">Una clave por línea. Si una alcanza su cuota o falla, se prueba la siguiente.</p>
                   <p className="tenue">Una clave por lÃ­nea. Si una alcanza su cuota o falla, se prueba la siguiente.</p>
-                  <textarea className="entrada mono" rows={4} value={(t.deepl_claves || []).join('\n')} onChange={(e) => set('traduccion', 'deepl_claves', e.target.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean))} placeholder="clave-1:fx\nclave-2:fx" />
-                  <select className="entrada" value={t.deepl_uso || 'revisar'} onChange={(e) => set('traduccion', 'deepl_uso', e.target.value)}><option value="revisar">DeepL + revisiÃ³n IA</option><option value="solo">Solo DeepL</option><option value="no">Desactivado</option></select>
+                  <textarea className="entrada mono" rows={4} value={(t.deepl_claves || []).join('\n')} onChange={(e) => set('traduccion', 'deepl_claves', e.target.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean))} placeholder={'clave-1:fx\nclave-2:fx'} />
+                  <select className="entrada" value={t.deepl_uso || 'revisar'} onChange={(e) => set('traduccion', 'deepl_uso', e.target.value)}><option value="revisar">DeepL + revisión IA</option><option value="solo">Solo DeepL</option><option value="no">Desactivado</option></select>
                 </div>
               </div>
               <datalist id="modelos">{modelos.map((m) => <option key={m} value={m} />)}</datalist>
