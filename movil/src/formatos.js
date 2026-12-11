@@ -23,4 +23,17 @@ export function datosLibro(bytes, nombre) {
   throw new Error(`El formato ${formato.toUpperCase()} se conserva, pero todavía no tiene lector interno.`)
 }
 function bytes64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s) }
-export function abrirLibro(doc) { return { numPages: doc.textos.length || 1, destroy: async () => {}, getPage: async (n) => ({ getTextContent: async () => ({ items: (doc.textos[n - 1] || []).map((str) => ({ str })) }) }) } }
+export function abrirLibro(doc) {
+  const paginas = Array.isArray(doc?.textos) ? doc.textos : []
+  if (!paginas.length) throw new Error('El libro no tiene texto guardado para mostrar. Vuelve a importarlo desde la biblioteca.')
+  return {
+    numPages: paginas.length,
+    destroy: async () => {},
+    getPage: async (n) => {
+      const texto = paginas[n - 1]
+      if (!Array.isArray(texto)) throw new Error(`No se pudo leer la página ${n} del libro.`)
+      // `textoPagina()` consumes the same text-item shape as PDF.js.
+      return { getTextContent: async () => ({ items: texto.map((str, i) => ({ str: String(str || ''), transform: [1, 0, 0, 10, 0, (texto.length - i) * 12], height: 10, hasEOL: true })) }) }
+    },
+  }
+}

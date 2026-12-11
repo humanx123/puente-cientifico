@@ -84,8 +84,17 @@ export default function Lector({ doc: sel, cfg, glosario, irA }) {
     ;(async () => {
       try {
         const [d, bytes] = await Promise.all([leerDoc(sel.id), leerArchivo(sel.id)])
-        if (!d || !bytes) throw new Error('No encontré el PDF en este dispositivo.')
-        abierto = d.formato === 'pdf' ? await abrirPdf(bytes) : abrirLibro(d)
+        if (!d || !bytes) throw new Error('No encontré el archivo en este dispositivo.')
+        // Older PDF records were saved without `formato`; recognize their file signature so they
+        // are not accidentally passed to abrirLibro(), which expects doc.textos.
+        const raw = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+        const header = new TextDecoder('ascii').decode(raw.subarray(0, Math.min(raw.length, 1024)))
+        const esPdf = d.formato === 'pdf' || header.includes('%PDF-')
+        if (esPdf) {
+          if (d.formato !== 'pdf') d.formato = 'pdf'
+          abierto = await abrirPdf(bytes)
+        } else if (Array.isArray(d.textos)) abierto = abrirLibro(d)
+        else throw new Error(`No pude abrir este ${String(d.formato || 'archivo').toUpperCase()}: faltan los datos de lectura. Vuelve a importarlo desde la biblioteca.`)
         if (!vivo) return abierto.destroy()
         docRef.current = d
         actualizarDoc({ abierto: Date.now() })
