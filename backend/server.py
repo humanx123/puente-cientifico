@@ -13,7 +13,7 @@ from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from puente import APP_NAME, __version__, actualizaciones, assistant, db, freellmapi, glossary, library, literature, llm, news, translate
+from puente import deepl, APP_NAME, __version__, actualizaciones, assistant, db, freellmapi, glossary, library, literature, llm, news, translate
 from puente.config import BASE_DIR, DATA, EXPORT_DIR, SECRETOS, load_settings, public_settings, save_settings
 
 app = FastAPI(title=APP_NAME, version=__version__)
@@ -105,7 +105,14 @@ def guardar_ajustes(patch: dict = Body(...)):
         sec, key = patch.pop("borrar_clave").split(".")
         patch.setdefault(sec, {})[key] = ""
     save_settings(patch)
+    if "deepl_claves" in (patch.get("traduccion") or {}):
+        deepl.olvidar_estado()
     return public_settings()
+
+
+@app.get("/api/deepl/uso")
+def deepl_uso():
+    return deepl.uso(llm.config_activa("traduccion"))
 
 
 @app.post("/api/abrir-url")
@@ -447,7 +454,11 @@ def probar_modelo(datos: dict = Body(default={})):
     cfg = llm.config_activa(datos.get("para", "traduccion"))
     t = translate.traducir_textos(["The virus replicates in the host cell."], "en", "es", [], cfg)
     via = llm.ULTIMA_RUTA["via"] if cfg["proveedor"] != "ollama" else ""
-    return {"ok": True, "modelo": llm.modelo_de(cfg) + (f" → {via}" if via else ""), "muestra": t[0]}
+    modelo = llm.modelo_de(cfg) + (f" → {via}" if via else "")
+    if deepl.activo(cfg):
+        u = translate.ULTIMO_MOTOR
+        modelo = {"deepl": "DeepL", "deepl+ia": f"DeepL + {modelo}"}.get(u["motor"], f"{u['aviso']} Tradujo {modelo}")
+    return {"ok": True, "modelo": modelo, "muestra": t[0]}
 
 
 def _cerrar_app() -> None:

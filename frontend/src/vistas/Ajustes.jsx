@@ -103,10 +103,10 @@ export default function Ajustes({ ajustes, setAjustes, estado, onNueva }) {
               <div className="caja">
                 <div className="caja-cab">DeepL con rotación de claves</div>
                 <div className="caja-cuerpo col deepl-rotacion">
-                  <p className="tenue texto-deepl-correcto">Una clave por línea. Si una alcanza su cuota o falla, se prueba la siguiente.</p>
-                  <p className="tenue">Una clave por lÃ­nea. Si una alcanza su cuota o falla, se prueba la siguiente.</p>
-                  <textarea className="entrada mono" rows={4} value={(t.deepl_claves || []).join('\n')} onChange={(e) => set('traduccion', 'deepl_claves', e.target.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean))} placeholder={'clave-1:fx\nclave-2:fx'} />
-                  <select className="entrada" value={t.deepl_uso || 'revisar'} onChange={(e) => set('traduccion', 'deepl_uso', e.target.value)}><option value="revisar">DeepL + revisión IA</option><option value="solo">Solo DeepL</option><option value="no">Desactivado</option></select>
+                  <p className="tenue">Una clave por línea. DeepL traduce primero; si una clave agota su cuota o falla se usa la siguiente, y cuando no queda ninguna sigue el motor de IA elegido arriba.</p>
+                  <textarea className="entrada mono" rows={4} spellCheck={false} value={(t.deepl_claves || []).join('\n')} onChange={(e) => set('traduccion', 'deepl_claves', e.target.value.split(/\r?\n/))} placeholder={'clave-1:fx\nclave-2:fx'} />
+                  <select className="entrada" value={t.deepl_uso || 'revisar'} onChange={(e) => set('traduccion', 'deepl_uso', e.target.value)}><option value="revisar">DeepL + revisión IA</option><option value="solo">DeepL (IA solo si se agota)</option><option value="no">Desactivado</option></select>
+                  <UsoDeepl guardar={async () => setAjustes(await api.put('/api/ajustes', { traduccion: t }))} />
                 </div>
               </div>
               <datalist id="modelos">{modelos.map((m) => <option key={m} value={m} />)}</datalist>
@@ -641,6 +641,23 @@ function ListaEditable({ valores = [], onChange, placeholder }) {
         </div>
       ))}
       <button className="btn chico" style={{ width: 'fit-content' }} onClick={() => onChange([...valores, ''])}><Plus size={13} />{placeholder ? 'Añadir' : 'Añadir'}</button>
+    </div>
+  )
+}
+
+function UsoDeepl({ guardar }) {
+  const avisar = useAviso()
+  const [filas, setFilas] = useState(null)
+  const [cargando, setCargando] = useState(false)
+  const ver = async () => {
+    setCargando(true)
+    try { await guardar(); const r = await api.get('/api/deepl/uso'); setFilas(r); if (!r.length) avisar('Pega al menos una clave de DeepL.', 'info') }
+    catch (e) { avisar(e.message, 'error') } finally { setCargando(false) }
+  }
+  return (
+    <div className="col">
+      <button className="btn" style={{ width: 'fit-content' }} onClick={ver} disabled={cargando}>{cargando ? <Loader2 size={15} className="girar" /> : <FlaskConical size={15} />}Guardar y comprobar claves</button>
+      {filas?.map((f, i) => <div key={i} className="mono" style={{ fontSize: 12 }}>{f.clave} · {f.estado}{f.limite ? ` · ${f.usados.toLocaleString('es')} de ${f.limite.toLocaleString('es')} caracteres` : ''}</div>)}
     </div>
   )
 }
