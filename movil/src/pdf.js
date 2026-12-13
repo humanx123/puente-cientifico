@@ -31,7 +31,7 @@ export async function datosPdf(bytes, nombreArchivo = '') {
     portada = canvas.toDataURL('image/jpeg', 0.82)
   } catch { /* portada opcional */ }
   await pdf.destroy()
-  return { titulo, autores, paginas, portada }
+  return { titulo, autores, paginas, portada, formato: 'pdf' }
 }
 
 export async function dibujarPagina(pdf, num, lienzo, ancho) {
