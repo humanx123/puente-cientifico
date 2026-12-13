@@ -6,7 +6,7 @@ import {
 import { guardarDoc, guardarTraduccion, leerArchivo, leerDoc, leerPref, guardarPref, leerTraduccion } from '../datos.js'
 import { abrirPdf, dibujarPagina, textoPagina } from '../pdf.js'
 import { abrirLibro } from '../formatos.js'
-import { IDIOMAS, conversar, terminosDocumento, traducirParrafos } from '../motor.js'
+import { IDIOMAS, SIGUE_IA, conversar, terminosDocumento, traducirParrafos } from '../motor.js'
 import { nivelTitulo } from '../epub.js'
 import { Modal, Progreso, useAviso } from '../ui.jsx'
 
@@ -189,6 +189,7 @@ export default function Lector({ doc: sel, cfg, glosario, irA }) {
           if (t.length) avisar(`Glosario del documento: ${t.length} términos.`, 'info')
         } catch (e) { if (ctl.signal.aborted) throw e }
       }
+      let avisadoIA = false // el cambio de DeepL a la IA se avisa una sola vez
       for (let p = desde; p <= hasta; p++) {
         if (ctl.signal.aborted) break
         if ((hasta > desde || auto) && await leerTraduccion(d.id, p, cfg.idioma)) continue
@@ -197,7 +198,10 @@ export default function Lector({ doc: sel, cfg, glosario, irA }) {
         const contexto = { antes: await textoVecino(p - 1, true), despues: await textoVecino(p + 1, false) }
         const parrafos = await traducirParrafos(cfg, textos, {
           idioma: cfg.idioma, glosario: glosarioTotal(), signal: ctl.signal, contexto,
-          alAvisar: (m) => setTrabajo((t) => ({ ...t, aviso: m })),
+          alAvisar: (m) => {
+            setTrabajo((t) => ({ ...t, aviso: m }))
+            if (m.endsWith(SIGUE_IA) && !avisadoIA) { avisadoIA = true; avisar(m, 'info') }
+          },
           alProgreso: (i, n) => setTrabajo({ fase: hasta > desde ? `Página ${p} de ${hasta}` : `Traduciendo página ${p}`, valor: hasta > desde ? ((p - desde + i / n) / (hasta - desde + 1)) * 100 : (i / n) * 100 }),
         })
         await guardarTraduccion(d.id, p, cfg.idioma, { parrafos, original: textos, fecha: Date.now() })

@@ -9,7 +9,7 @@ import { AJUSTES_LIBROS, ZLIB_OFICIAL, ajustesLibros, conectadoZ, cuotaZ, entrar
 import { TorHttp, nativo as esNativo } from '../red.js'
 import { registerPlugin } from '@capacitor/core'
 import { useTor } from './LiteraturaLibros.jsx'
-import { usoDeepl as cuotaDeepl } from '../deepl.js'
+import { clavesDe, clavesDeepl, usoDeepl as cuotaDeepl } from '../deepl.js'
 
 const nativo = () => !!window.Capacitor?.isNativePlatform?.()
 const Termux = registerPlugin('Termux')
@@ -142,10 +142,6 @@ function MotorPc({ a, set, guardar, avisar }) {
     <div className="caja">
       <div className="caja-cab"><span><Server size={16} /> FreeLLMAPI en el PC</span></div>
       <div className="caja-cuerpo col">
-        <label className="campo"><span>Claves DeepL para rotación</span>
-          <textarea className="entrada mono" rows={Math.max(2, Math.min(6, claves.length + 1))} value={claves.join('\n')} onChange={(e) => setClaves(e.target.value.split(/\r?\n/))} placeholder="Una clave por línea" />
-          <small className="tenue">Si una agota cuota o falla, se intenta la siguiente.</small>
-        </label>
         <p className="tenue">
           {nativo()
             ? 'Escribe la IP del PC donde corre FreeLLMAPI (misma Wi-Fi) o búscalo automáticamente. En el PC, activa «Permitir acceso LAN (0.0.0.0)» en el icono de FreeLLMAPI de la bandeja.'
@@ -553,50 +549,51 @@ function MotorIntegrado({ a, set, guardar, avisar }) {
 // ------------------------------------------------------------------ DeepL
 
 function AjustesDeepl({ a, set, guardar, avisar }) {
-  const d = a.deepl || { clave: '', claves: [], uso: 'revisar' }
+  const d = a.deepl || {}
+  const [texto, setTexto] = useState(() => clavesDe(a).join('\n'))
   const [ver, setVer] = useState(false)
-  const [uso, setUso] = useState(null)
+  const [filas, setFilas] = useState(null)
   const [probando, setProbando] = useState(false)
-  const claves = Array.isArray(d.claves) && d.claves.length ? d.claves : (d.clave ? [d.clave] : [''])
   const setD = (k, v) => set('deepl', { ...d, [k]: v })
-  const setClaves = (v) => set('deepl', { ...d, claves: v, clave: v[0] || '' })
+  const escribir = (v) => { setTexto(v); setFilas(null); set('deepl', { uso: d.uso || 'revisar', claves: clavesDeepl(v) }) }
   const probar = async () => {
-    if (!claves.some((x) => x.trim())) return avisar('Pega al menos una clave de la API de DeepL.', 'error')
+    const claves = clavesDeepl(texto)
+    if (!claves.length) return avisar('Pega al menos una clave de la API de DeepL.', 'error')
     setProbando(true)
+    const nuevo = { ...a, deepl: { uso: d.uso || 'revisar', claves } }
     try {
-      const u = await cuotaDeepl(claves)
-      setUso(u)
-      const nuevo = { ...a, deepl: { ...d, claves, clave: claves[0] || '' } }
-      set('deepl', nuevo.deepl)
-      guardar(nuevo, `DeepL conectado: ${u.usados.toLocaleString()} de ${u.limite.toLocaleString()} caracteres usados este mes.`)
-    } catch (e) { avisar(e.message, 'error', 8000) } finally { setProbando(false) }
+      const r = await cuotaDeepl(claves)
+      setFilas(r)
+      const ok = r.filter((f) => f.estado === 'ok').length
+      guardar(nuevo, '')
+      avisar(`${ok} de ${r.length} clave(s) de DeepL listas. Guardado.`, ok ? 'ok' : 'error', 8000)
+    } catch (e) { guardar(nuevo, ''); avisar(`Claves guardadas. ${e.message}`, 'error', 8000) } finally { setProbando(false) }
   }
   return (
     <div className="caja">
-      <div className="caja-cab"><Sparkles size={16} /> DeepL (opcional)</div>
+      <div className="caja-cab"><span><Sparkles size={16} /> DeepL</span></div>
       <div className="caja-cuerpo col">
-        <p className="tenue">DeepL traduce el texto y la IA lo revisa con tu glosario y el contexto de las páginas vecinas. El plan gratuito de la API de DeepL da 500 000 caracteres al mes.{!nativo() && ' DeepL no admite llamadas desde el navegador: funciona en la app Android.'}</p>
-        <label className="campo"><span>Claves DeepL para rotaciÃ³n</span>
-          <textarea className="entrada mono" rows={Math.max(2, Math.min(6, claves.length + 1))} value={claves.join('\n')} onChange={(e) => setClaves(e.target.value.split(/\r?\n/))} placeholder="Una clave por lÃ­nea" />
-          <small className="tenue">Si una agota cuota o falla, se intenta la siguiente.</small>
+        <p className="tenue">DeepL traduce primero. Si una clave agota su cuota o falla, se usa la siguiente; cuando no queda ninguna, sigue el motor de IA elegido arriba.{!nativo() && ' En el navegador DeepL no está disponible (no admite estas llamadas) y traduce el motor de IA; úsalo en la app Android o en la de Windows.'}</p>
+        <label className="campo"><span>Claves de la API de DeepL (una por línea)</span>
+          <textarea className="entrada mono" style={ver ? undefined : { WebkitTextSecurity: 'disc' }} rows={Math.max(2, Math.min(6, texto.split('\n').length + 1))} value={texto} onChange={(e) => escribir(e.target.value)} placeholder="xxxxxxxx-xxxx-…:fx" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
         </label>
-        <label className="campo"><span>Clave de la API de DeepL</span>
-          <div className="fila nowrap">
-            <input className="entrada" type={ver ? 'text' : 'password'} autoComplete="off" value={claves[0] || ''} onChange={(e) => setClaves([e.target.value, ...claves.slice(1)])} placeholder="xxxxxxxx-xxxx-…:fx" />
-            <button className="btn chico" aria-label={ver ? 'Ocultar' : 'Mostrar'} onClick={() => setVer(!ver)}>{ver ? <EyeOff size={14} /> : <Eye size={14} />}</button>
-          </div>
-        </label>
+        <div><button className="btn chico" onClick={() => setVer(!ver)}>{ver ? <EyeOff size={14} /> : <Eye size={14} />}{ver ? 'Ocultar claves' : 'Mostrar claves'}</button></div>
         <label className="campo"><span>Cómo usar DeepL</span>
           <div className="segmentos">
-            {[['revisar', 'DeepL + revisión IA'], ['solo', 'Solo DeepL'], ['no', 'Desactivado']].map(([k, t]) => <button key={k} className={(d.uso || 'revisar') === k ? 'on' : ''} onClick={() => setD('uso', k)}>{t}</button>)}
+            {[['revisar', 'DeepL + revisión IA'], ['solo', 'DeepL sin revisión'], ['no', 'Desactivado']].map(([k, t]) => <button key={k} className={(d.uso || 'revisar') === k ? 'on' : ''} onClick={() => setD('uso', k)}>{t}</button>)}
           </div>
         </label>
-        {uso && <div className="col"><Progreso valor={uso.limite ? (uso.usados / uso.limite) * 100 : 0} /><small className="tenue">{uso.usados.toLocaleString()} / {uso.limite.toLocaleString()} caracteres este mes</small></div>}
+        {filas?.map((f, i) => (
+          <div className="col" key={i}>
+            <small className="tenue mono">{f.clave} · {f.estado}{f.limite ? ` · ${f.usados.toLocaleString('es')} de ${f.limite.toLocaleString('es')} caracteres` : ''}</small>
+            {!!f.limite && <Progreso valor={(f.usados / f.limite) * 100} />}
+          </div>
+        ))}
         <div className="fila">
           <button className="btn chico primario" disabled={probando} onClick={probar}>{probando ? <Loader2 size={14} className="girar" /> : <Check size={14} />}Probar y guardar</button>
           <button className="btn chico" onClick={() => abrirFuera('https://www.deepl.com/es/pro-api')}><ExternalLink size={14} />Clave gratuita</button>
         </div>
-        <small className="tenue">La clave se guarda solo en este dispositivo.</small>
+        <small className="tenue">Las claves se guardan solo en este dispositivo.</small>
       </div>
     </div>
   )

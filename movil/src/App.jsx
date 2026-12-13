@@ -3,7 +3,7 @@ import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { Library, BookOpen, Search, BookA, Settings } from 'lucide-react'
 import { cargarAjustes, guardarPref, leerPref } from './datos.js'
-import { motorListo, nombreMotor } from './motor.js'
+import { nombreMotor, traduccionLista } from './motor.js'
 import Biblioteca from './vistas/Biblioteca.jsx'
 import Lector from './vistas/Lector.jsx'
 import Literatura from './vistas/Literatura.jsx'
@@ -19,7 +19,7 @@ const VISTAS = [
 ]
 
 export default function App() {
-  const [vista, setVista] = useState(() => (motorListo(cargarAjustes()) ? 'biblioteca' : 'ajustes'))
+  const [vista, setVista] = useState(() => (traduccionLista(cargarAjustes()) ? 'biblioteca' : 'ajustes'))
   const [doc, setDoc] = useState(null)
   const [ajustes, setAjustesE] = useState(cargarAjustes)
   const [glosario, setGlosarioE] = useState(() => leerPref('glosario', []))

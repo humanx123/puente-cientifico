@@ -1,3 +1,4 @@
+import { clavesDe, traducirDeepl } from './deepl.js'
 // Motor de IA. Dos modos:
 //  · «pc»: FreeLLMAPI (o cualquier servidor compatible con OpenAI) en tu PC o en la red.
 //  · «integrado»: el teléfono habla directamente con proveedores gratuitos compatibles con OpenAI
@@ -157,7 +158,9 @@ export const URL_TELEFONO = `http://127.0.0.1:${PUERTO_TELEFONO}`
 export const destino = (cfg) => (cfg.modo === 'telefono' ? { url: URL_TELEFONO, clave: cfg.claveTel || '' } : { url: cfg.url, clave: cfg.clave })
 
 export const motorListo = (cfg) => (cfg.modo === 'integrado' ? proveedoresActivos(cfg).length > 0 : cfg.modo === 'telefono' ? !!cfg.claveTel : !!normalizarUrl(cfg.url))
-export const nombreMotor = (cfg) => (cfg.modo === 'integrado' ? `integrado · ${proveedoresActivos(cfg).length} prov.${cfg.combinar !== false && proveedoresActivos(cfg).length > 1 ? ' · combinado' : ''}` : cfg.modo === 'telefono' ? 'FreeLLMAPI (teléfono)' : cfg.url ? 'FreeLLMAPI' : 'sin motor')
+/** ¿Puede traducir? Con DeepL basta, aunque no haya motor de IA. */
+export const traduccionLista = (cfg) => usoDeepl(cfg) !== 'no' || motorListo(cfg)
+export const nombreMotor = (cfg) => (usoDeepl(cfg) !== 'no' ? 'DeepL + ' : '') + (cfg.modo === 'integrado' ? `integrado · ${proveedoresActivos(cfg).length} prov.${cfg.combinar !== false && proveedoresActivos(cfg).length > 1 ? ' · combinado' : ''}` : cfg.modo === 'telefono' ? 'FreeLLMAPI (teléfono)' : cfg.url ? 'FreeLLMAPI' : 'sin motor')
 
 /** Modelos que se probarán para un proveedor: el elegido a mano o, en modo automático, sus candidatos. */
 export function modelosDe(cfg, p) {
@@ -440,8 +443,9 @@ export function promptFusion(parrafos, candidatas, idioma, glosario = [], contex
 /** ¿Se combinan varios proveedores? (motor integrado con 2 o más proveedores listos y la opción activada) */
 export const combinando = (cfg) => cfg.modo === 'integrado' && cfg.combinar !== false && proveedoresActivos(cfg).length > 1
 
-/** DeepL activado: «revisar» (DeepL traduce y la IA revisa o combina), «solo» (solo DeepL) o «no». */
-export const usoDeepl = (cfg) => ((cfg.deepl?.claves?.length || cfg.deepl?.clave) ? cfg.deepl.uso || 'revisar' : 'no')
+/** DeepL activado: «revisar» (DeepL traduce y la IA revisa o combina), «solo» (la IA solo entra si DeepL no puede) o «no». */
+export const SIGUE_IA = 'Sigue el motor de IA.'
+export const usoDeepl = (cfg) => (clavesDe(cfg).length ? cfg.deepl.uso || 'revisar' : 'no')
 
 /** Si faltan párrafos en la respuesta, los vuelve a pedir una vez (validación 1:1, como translate-book). */
 async function completar(cfg, grupo, leidos, { idioma, glosario, signal, alAvisar, contexto }) {
@@ -472,15 +476,14 @@ async function traducirLote(cfg, grupo, { idioma, glosario, signal, alAvisar = (
   let deepl = null
   if (usoDeepl(cfg) !== 'no') {
     try {
-      const { traducirDeepl } = await import('./deepl.js')
       alAvisar('Traduciendo con DeepL…')
-      deepl = await traducirDeepl(cfg.deepl.claves?.length ? cfg.deepl.claves : cfg.deepl.clave, grupo, idioma, { contexto: [contexto?.antes, contexto?.despues].filter(Boolean).join('\n') })
+      deepl = await traducirDeepl(clavesDe(cfg), grupo, idioma, { signal, contexto: [contexto?.antes, contexto?.despues].filter(Boolean).join('\n') })
       if (usoDeepl(cfg) === 'solo') return deepl
       candidatas.push(deepl)
       alAvisar('DeepL listo; la IA revisa la traducción…')
     } catch (e) {
       if (signal?.aborted) throw e
-      alAvisar(`${e.message} Sigo solo con la IA.`)
+      alAvisar(`${e.message} ${SIGUE_IA}`)
     }
   }
   try {
@@ -495,7 +498,7 @@ async function traducirLote(cfg, grupo, { idioma, glosario, signal, alAvisar = (
     return final.map((t, j) => t || candidatas.find((c) => c[j])?.[j] || '')
   } catch (e) {
     if (signal?.aborted || !candidatas.length) throw e
-    if (deepl && e.config) alAvisar('Sin motor de IA configurado: uso la traducción de DeepL.')
+    if (deepl) alAvisar('La IA no pudo revisar: uso la traducción de DeepL.')
     return candidatas[0]
   }
 }
