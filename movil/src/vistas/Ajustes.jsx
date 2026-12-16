@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Plug, KeyRound, Loader2, RefreshCw, Eye, EyeOff, HelpCircle, Wifi, Server, Smartphone, ArrowUp, ArrowDown, Trash2, Plus, Send, Check, ExternalLink, Terminal, Copy, Play, Square, Download, Sparkles } from 'lucide-react'
 import {
   CATALOGO, IDIOMAS, agregarClavePanel, avisoNavegador, buscarEnRed, cerrarSesion, claveConCuenta, claveUnificada, conversar, deCatalogo,
-  estadoPanel, iniciarSesion, listarModelos, modelosDe, modelosProveedor, normalizarUrl, proveedoresActivos, proveedoresPanel, URL_TELEFONO,
+  estadoPanel, iniciarSesion, listarModelos, modelosDe, modelosProveedor, normalizarUrl, proveedoresActivos, proveedoresPanel, urlTelefono,
 } from '../motor.js'
 import { Cabecera, Modal, Progreso, abrirFuera, useAviso } from '../ui.jsx'
 import { AJUSTES_LIBROS, ZLIB_OFICIAL, ajustesLibros, conectadoZ, cuotaZ, entrarZ, guardarAjustesLibros, salirZ, sesionZ } from '../libros.js'
@@ -14,7 +14,8 @@ import { clavesDe, clavesDeepl, usoDeepl as cuotaDeepl } from '../deepl.js'
 const nativo = () => !!window.Capacitor?.isNativePlatform?.()
 const Termux = registerPlugin('Termux')
 const GUIA = 'https://humanx123.github.io/puente-cientifico/guia-freellmapi.html'
-const CMD_TERMUX = 'curl -fsSLo ~/i.sh https://humanx123.github.io/puente-cientifico/instalar/freellmapi-termux.sh && bash ~/i.sh'
+// La primera vez se pega a mano en Termux: instala el servidor propio y deja que los botones de la app le manden órdenes
+const CMD_TERMUX = 'curl -fsSL https://humanx123.github.io/puente-cientifico/instalar/puente-ia-termux.sh | bash -s -- --botones'
 const CMD_PC = 'irm https://humanx123.github.io/puente-cientifico/instalar/freellmapi-pc.ps1 | iex'
 
 async function copiarTexto(texto) {
@@ -350,103 +351,127 @@ function InstalarPc({ avisar }) {
   )
 }
 
-// ------------------------------------------------------------------ FreeLLMAPI en este teléfono (Termux)
+// ------------------------------------------------------------------ Servidor de IA propio en este teléfono (Termux)
+// Un toque abre Termux y ejecuta una orden fija de «puente-ia». Cada teléfono crea su servidor: cuenta y clave únicas.
+// Al terminar, «puente-ia conectar» abre esta app con la dirección y la clave (se pregunta antes de guardarlas).
 
 function MotorTelefono({ a, set, guardar, avisar }) {
-  const [st, setSt] = useState(null) // { instalado, enMarcha, permiso }
+  const [st, setSt] = useState(null) // { instalado, enMarcha, permiso, play }
   const [ocupado, setOcupado] = useState('')
-  const [panel, setPanel] = useState(null) // estado de la cuenta del panel
-  const [cuenta, setCuenta] = useState(false)
+  const [externas, setExternas] = useState(false) // Termux aún no admite órdenes de otras apps
   const [admin, setAdmin] = useState(false)
   const [ver, setVer] = useState(false)
+  const [avanzado, setAvanzado] = useState(false)
   const [modelos, setModelos] = useState([])
+  const url = urlTelefono(a)
 
   useEffect(() => {
     let vivo = true
     const leer = async () => {
-      try {
-        const e = await Termux.estado()
-        if (!vivo) return
-        setSt(e)
-        setPanel(e.enMarcha ? await estadoPanel(URL_TELEFONO) : null)
-      } catch { if (vivo) setSt({ instalado: false, enMarcha: false }) }
+      try { const e = await Termux.estado({ puerto: Number(a.puertoTel) || 3001 }); if (vivo) setSt(e) } catch { if (vivo) setSt({ instalado: false, enMarcha: false }) }
     }
     leer()
     const t = setInterval(leer, 4000)
     return () => { vivo = false; clearInterval(t) }
-  }, [])
+  }, [a.puertoTel])
 
+  const TEXTOS = {
+    activar: 'Termux instala o enciende tu servidor y te guía con las claves. Al terminar vuelve aquí con la conexión lista.',
+    claves: 'En Termux elige un proveedor gratuito y pega su clave.',
+    actualizar: 'Termux descarga la versión nueva del servidor y lo vuelve a conectar.',
+    probar: 'Termux hace una traducción de prueba.',
+    panel: 'Termux muestra el usuario y la contraseña del panel web y lo abre.',
+    detener: 'Apagando el servidor.',
+  }
   const ejecutar = async (accion) => {
     setOcupado(accion)
     try {
       await Termux.ejecutar({ accion })
-      avisar(accion === 'iniciar' ? 'Iniciando FreeLLMAPI en Termux… tarda unos segundos.' : 'Deteniendo FreeLLMAPI.', 'info', 6000)
-    } catch (e) { avisar(e.message || String(e), 'error', 10000) } finally { setTimeout(() => setOcupado(''), 3000) }
+      setExternas(false)
+      avisar(TEXTOS[accion] || 'Abriendo Termux…', 'info', 9000)
+    } catch (e) {
+      if (e.code === 'externas') setExternas(true)
+      else if (e.code === 'falta') setSt((s) => ({ ...s, instalado: false }))
+      else avisar(e.message || String(e), 'error', 10000)
+    } finally { setTimeout(() => setOcupado(''), 2500) }
   }
-  const instalar = async () => {
+  // Primera vez: Termux no deja que otras apps le manden órdenes hasta que se ejecuta esto dentro (lo activa «--botones»).
+  const pegarPrimeraVez = async () => {
     try { await Termux.copiar({ texto: CMD_TERMUX }) } catch { /* se puede copiar a mano */ }
-    avisar('Comando copiado. En Termux mantén pulsado → «Paste» y pulsa Enter.', 'ok', 9000)
+    avisar('Comando copiado. En Termux mantén pulsado → «Paste» → Enter. Después los botones funcionan solos.', 'ok', 12000)
     await Termux.abrir()
   }
   const probar = async () => {
     try { const m = await listarModelos({ ...a, modo: 'telefono' }); setModelos(m); guardar({ ...a, modo: 'telefono' }, `Conectado: ${m.length} modelos.`) }
     catch (e) { avisar(e.message, 'error', 9000) }
   }
-  const paso = (n, hecho, titulo, cuerpo) => (
-    <div className={`proveedor ${hecho ? '' : ''}`}>
-      <div className="proveedor-cab"><strong>{hecho ? <Check size={14} style={{ color: 'var(--verde)' }} /> : `${n}.`} {titulo}</strong></div>
-      {cuerpo}
-    </div>
+  const boton = (accion, icono, texto, primario) => (
+    <button className={`btn ${primario ? 'primario' : 'chico'}`} disabled={!!ocupado} onClick={() => ejecutar(accion)}>
+      {ocupado === accion ? <Loader2 size={15} className="girar" /> : icono}{texto}
+    </button>
   )
+  const listo = st?.enMarcha && !!a.claveTel
 
   return (
     <div className="caja">
-      <div className="caja-cab"><span><Terminal size={16} /> FreeLLMAPI en este teléfono</span>
-        <span className={`chip ${st?.enMarcha ? 'verde' : ''}`}>{!st ? '…' : st.enMarcha ? 'en marcha' : 'detenido'}</span></div>
+      <div className="caja-cab"><span><Terminal size={16} /> Servidor de IA en este teléfono</span>
+        <span className={`chip ${st?.enMarcha ? 'verde' : ''}`}>{!st ? '…' : st.enMarcha ? 'en marcha' : st.instalado ? 'apagado' : 'falta Termux'}</span></div>
       <div className="caja-cuerpo col">
-        {paso(1, st?.instalado, 'Instala Termux', !st?.instalado && <>
-          <p className="tenue">Termux es una terminal Linux para Android, libre y gratuita. Instálala desde <b>F-Droid</b> (la versión de Play Store está desactualizada) y vuelve aquí.</p>
+        <p className="tenue" style={{ margin: 0 }}>
+          Tu propio FreeLLMAPI dentro del teléfono, <b>nuevo y único para este equipo</b> (su cuenta y su clave se crean solas). Traduce sin PC y sin enviar tus claves a nadie.
+        </p>
+        {st && !st.instalado ? <>
+          <p className="tenue">Paso 1: instala <b>Termux</b> desde F-Droid (la versión de Play Store no sirve) y vuelve aquí.</p>
           <div className="fila"><button className="btn primario" onClick={() => Termux.abrir()}><Download size={15} />Descargar Termux (F-Droid)</button></div>
-        </>)}
-        {paso(2, st?.enMarcha || !!panel, 'Instala FreeLLMAPI en Termux', st?.instalado && !st?.enMarcha && <>
-          <p className="tenue">Pulsa el botón: se copia el comando y se abre Termux. Mantén pulsado en Termux → <b>Paste</b> → Enter. Instala Node.js y FreeLLMAPI (5–15 min, unos 400 MB) y lo deja en marcha. Si ya lo instalaste, pulsa «Iniciar».</p>
-          <Comando texto={CMD_TERMUX} avisar={avisar} />
-          <div className="fila">
-            <button className="btn primario" onClick={instalar}><Terminal size={15} />Copiar comando y abrir Termux</button>
-            <button className="btn" disabled={!!ocupado} onClick={() => ejecutar('iniciar')}>{ocupado === 'iniciar' ? <Loader2 size={15} className="girar" /> : <Play size={15} />}Iniciar</button>
+        </> : <>
+          <div className="fila" style={{ flexWrap: 'wrap', gap: 8 }}>
+            {boton('activar', <Play size={15} />, st?.enMarcha ? 'Reconectar' : 'Instalar o activar', true)}
+            {boton('claves', <KeyRound size={14} />, 'Claves de proveedores')}
+            {boton('actualizar', <Download size={14} />, 'Actualizar')}
+            {boton('probar', <RefreshCw size={14} />, 'Probar')}
+            {st?.enMarcha && boton('detener', <Square size={14} />, 'Apagar')}
           </div>
-          {!st?.permiso && <small className="tenue">Para «Iniciar» y «Detener» desde aquí, Android pedirá el permiso «Ejecutar comandos en Termux».</small>}
-        </>)}
-        {paso(3, !!a.claveTel, 'Crea tu cuenta y obtén la clave', st?.enMarcha && <>
-          <p className="tenue">FreeLLMAPI responde en <span className="mono">{URL_TELEFONO}</span>{panel?.needsSetup ? ' y aún no tiene cuenta: créala (correo y contraseña de al menos 8 caracteres; solo existen en este teléfono).' : '.'}</p>
-          <div className="fila">
-            <button className="btn primario" onClick={() => setCuenta(true)}><KeyRound size={15} />{panel?.needsSetup ? 'Crear cuenta y obtener clave' : 'Obtener clave con mi cuenta'}</button>
-            <button className="btn" onClick={() => setAdmin(true)} disabled={!!panel?.needsSetup}><Plug size={15} />Añadir claves de proveedores</button>
-          </div>
-          <small className="tenue">FreeLLMAPI necesita al menos una clave gratuita de un proveedor (Groq, Gemini, OpenRouter…). Con «Añadir claves» puedes enviarle las del motor integrado.</small>
-        </>)}
-        <label className="campo">
-          <span>Clave unificada de este teléfono</span>
-          <div className="fila nowrap">
-            <input className="entrada mono" type={ver ? 'text' : 'password'} value={a.claveTel || ''} onChange={(e) => set('claveTel', e.target.value.trim())} placeholder="freellmapi-…" autoCapitalize="off" autoComplete="off" />
-            <button className="btn chico" type="button" aria-label={ver ? 'Ocultar clave' : 'Ver clave'} onClick={() => setVer(!ver)}>{ver ? <EyeOff size={14} /> : <Eye size={14} />}</button>
-          </div>
-        </label>
-        <label className="campo"><span>Modelo</span>
-          <select className="entrada" value={a.modeloTel || 'auto'} onChange={(e) => set('modeloTel', e.target.value)}>
-            <option value="auto">auto (FreeLLMAPI elige y cambia si uno falla)</option>
-            {modelos.filter((m) => m !== 'auto').map((m) => <option key={m} value={m}>{m}</option>)}
-          </select>
-        </label>
+          {externas && <div className="proveedor">
+            <p style={{ margin: '0 0 6px' }}><b>Una sola vez:</b> Termux aún no acepta botones de otras apps. Pulsa abajo: se copia el comando y se abre Termux; mantén pulsado → <b>Paste</b> → Enter. Instala el servidor y activa los botones.</p>
+            <Comando texto={CMD_TERMUX} avisar={avisar} />
+            <div className="fila"><button className="btn primario" onClick={pegarPrimeraVez}><Terminal size={15} />Copiar y abrir Termux</button></div>
+          </div>}
+          {st?.play && <small className="tenue">Tu Termux es la de Play Store: puede fallar. Mejor instala la de F-Droid.</small>}
+          {st && !st.permiso && <small className="tenue">Al primer toque Android pide el permiso «Ejecutar comandos en Termux»: acéptalo.</small>}
+          {listo
+            ? <small className="tenue"><Check size={13} style={{ color: 'var(--verde)', verticalAlign: -2 }} /> Conectado a <span className="mono">{url.replace('http://', '')}</span>. Si el servidor se apaga, pulsa «Instalar o activar».</small>
+            : st?.enMarcha && <small className="tenue">El servidor responde en <span className="mono">{url.replace('http://', '')}</span> pero falta su clave: pulsa «Reconectar» y la app la recibe sola.</small>}
+        </>}
         <div className="fila">
-          <button className="btn primario" disabled={!st?.enMarcha || !a.claveTel} onClick={probar}><RefreshCw size={15} />Probar y usar</button>
-          {st?.enMarcha && <button className="btn" disabled={!!ocupado} onClick={() => ejecutar('detener')}><Square size={15} />Detener</button>}
+          <button className="btn primario" disabled={!st?.enMarcha || !a.claveTel} onClick={probar}><RefreshCw size={15} />Comprobar y usar</button>
           {st?.instalado && <button className="btn" onClick={() => Termux.abrir()}><Terminal size={15} />Abrir Termux</button>}
+          <button className="btn chico" onClick={() => setAvanzado(!avanzado)}>{avanzado ? 'Ocultar' : 'Opciones'}</button>
         </div>
-        <small className="tenue">Consejo: en Ajustes de Android quita la optimización de batería a Termux para que FreeLLMAPI no se detenga con la pantalla apagada. <button className="enlace" onClick={() => abrirFuera(GUIA)}>Guía con capturas</button></small>
+        {avanzado && <>
+          <label className="campo">
+            <span>Clave de este servidor (llega sola con «Instalar o activar»)</span>
+            <div className="fila nowrap">
+              <input className="entrada mono" type={ver ? 'text' : 'password'} value={a.claveTel || ''} onChange={(e) => set('claveTel', e.target.value.trim())} placeholder="freellmapi-…" autoCapitalize="off" autoComplete="off" />
+              <button className="btn chico" type="button" aria-label={ver ? 'Ocultar clave' : 'Ver clave'} onClick={() => setVer(!ver)}>{ver ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+            </div>
+          </label>
+          <label className="campo"><span>Puerto</span>
+            <input className="entrada mono" inputMode="numeric" value={a.puertoTel || 3001} onChange={(e) => set('puertoTel', Number(e.target.value.replace(/\D/g, '')) || 3001)} />
+          </label>
+          <label className="campo"><span>Modelo</span>
+            <select className="entrada" value={a.modeloTel || 'auto'} onChange={(e) => set('modeloTel', e.target.value)}>
+              <option value="auto">auto (FreeLLMAPI elige y cambia si uno falla)</option>
+              {modelos.filter((m) => m !== 'auto').map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </label>
+          <div className="fila">
+            <button className="btn chico" disabled={!st?.enMarcha || !a.claveTel} onClick={() => setAdmin(true)}><Plug size={14} />Enviar claves del motor integrado</button>
+            {boton('panel', <Plug size={14} />, 'Panel web')}
+          </div>
+        </>}
+        <small className="tenue">Consejo: en Ajustes de Android quita la optimización de batería a Termux para que el servidor no se apague con la pantalla apagada. <button className="enlace" onClick={() => abrirFuera(GUIA)}>Guía con capturas</button></small>
       </div>
-      {cuenta && <ModalCuenta panel={URL_TELEFONO} onCerrar={() => setCuenta(false)} onClave={(k) => { guardar({ ...a, claveTel: k, modo: 'telefono' }, 'Clave obtenida y guardada.'); setCuenta(false) }} />}
-      {admin && <ModalAdmin panel={URL_TELEFONO} a={{ ...a, clave: a.claveTel }} titulo="Configurar FreeLLMAPI del teléfono" onCerrar={() => setAdmin(false)} onClave={(k) => guardar({ ...a, claveTel: k, modo: 'telefono' }, 'Clave unificada guardada.')} />}
+      {admin && <ModalAdmin panel={url} a={{ ...a, clave: a.claveTel }} titulo="Configurar el servidor del teléfono" onCerrar={() => setAdmin(false)} onClave={(k) => guardar({ ...a, claveTel: k, modo: 'telefono' }, 'Clave unificada guardada.')} />}
     </div>
   )
 }

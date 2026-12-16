@@ -40,13 +40,25 @@
 
   <div class="aviso"><b>Tres formas de usar la IA</b> (Ajustes → Motor de IA):
     <ul>
-      <li><b>FreeLLMAPI en el PC</b>: se instala con un comando de PowerShell y el teléfono o la web lo usan y lo configuran.</li>
-      <li><b>En este teléfono</b> (app Android): FreeLLMAPI dentro del teléfono con Termux, siguiendo la guía oficial de FreeLLMAPI para Android. No necesita PC.</li>
+      <li><b>Servidor propio con un clic</b> (nuevo en 1.6): la app de Windows abre una terminal (cmd) y la app Android abre Termux, e instalan, encienden o actualizan <b>tu propio FreeLLMAPI</b> con el comando <code>puente-ia</code>. Cada equipo crea el suyo, con su cuenta y su clave, y la app queda conectada sola.</li>
+      <li><b>FreeLLMAPI en el PC</b>: se instala con un comando de PowerShell y el teléfono o la web lo usan y lo configuran por la Wi-Fi.</li>
       <li><b>Motor integrado</b>: sin instalar nada. Pollinations y LLM7 funcionan sin registro; con claves gratuitas hay más modelos. Elige los modelos sola y puede combinar varios proveedores para mejorar la traducción.</li>
     </ul>
   </div>
 
-  <h2>A · FreeLLMAPI en el PC</h2>
+  <h2>Servidor propio en Windows (un clic)</h2>
+  <div class="paso sin-img">
+    <div>
+      <h3><span class="num">1</span>Ajustes → Traducción e IA → «Instalar y activar»</h3>
+      <p>Se abre una ventana de <b>cmd</b> que instala el servidor (viene dentro del instalador, unos 4 MB; descarga Node.js solo si falta), lo enciende y te pide una clave gratuita de algún proveedor (Gemini, Groq, OpenRouter…). Al terminar, Puente Científico ya traduce con él; no hay que copiar nada.</p>
+      <p>Los botones <b>Claves de proveedores</b>, <b>Actualizar</b>, <b>Probar</b>, <b>Panel</b> y <b>Apagar</b> abren la misma terminal con la orden correspondiente. El servidor se enciende solo cuando traduces. No necesita administrador ni abre puertos a la red: escucha en <code>127.0.0.1</code>.</p>
+      <p>También se puede usar sin la app, desde cualquier cmd o PowerShell:</p>
+      <pre>irm https://humanx123.github.io/puente-cientifico/instalar/puente-ia-windows.ps1 | iex</pre>
+      <p>Luego: <code>puente-ia</code> (asistente), <code>puente-ia claves</code>, <code>puente-ia estado</code>, <code>puente-ia actualizar</code>, <code>puente-ia ayuda</code>. Todo queda en <code>%USERPROFILE%\.puente-ia</code>.</p>
+    </div>
+  </div>
+
+  <h2>A · FreeLLMAPI en el PC (para usarlo desde el teléfono por la Wi-Fi)</h2>
 
   <div class="paso sin-img">
     <div>
@@ -89,18 +101,19 @@
     <figure><img src="guia/02-configurar.png" alt="Diálogo Configurar FreeLLMAPI del PC con correo y contraseña" loading="lazy" width="480" height="720"><figcaption>Administración remota del FreeLLMAPI del PC.</figcaption></figure>
   </div>
 
-  <h2>B · FreeLLMAPI en este teléfono (Termux)</h2>
+  <h2>B · Servidor propio en este teléfono (Termux, un toque)</h2>
   <div class="paso sin-img">
     <div>
       <h3><span class="num">1</span>Instala Termux</h3>
-      <p>En la app Android: <b>Ajustes</b> → <b>Motor de IA</b> → <b>En este teléfono</b> → <b>«Descargar Termux (F-Droid)»</b>. Usa la versión de <a href="https://f-droid.org/packages/com.termux/">F-Droid</a>; la de Play Store está desactualizada.</p>
-      <h3 style="margin-top:18px"><span class="num">2</span>Instala FreeLLMAPI</h3>
-      <p>Pulsa <b>«Copiar comando y abrir Termux»</b>. En Termux mantén pulsado → <b>Paste</b> → Enter:</p>
-      <pre>curl -fsSLo ~/i.sh https://humanx123.github.io/puente-cientifico/instalar/freellmapi-termux.sh &amp;&amp; bash ~/i.sh</pre>
-      <p>El <a href="instalar/freellmapi-termux.sh">script</a> sigue la <a href="https://github.com/tashfeenahmed/freellmapi/blob/main/docs/en/install/02-android-termux.md">guía oficial de FreeLLMAPI para Android</a>: instala Node.js y git, descarga FreeLLMAPI y lo deja en marcha en <code>127.0.0.1:3001</code> (solo accesible desde el teléfono). Tarda 5–15 minutos y ocupa unos 400 MB.</p>
-      <h3 style="margin-top:18px"><span class="num">3</span>Crea la cuenta y añade claves</h3>
-      <p>Vuelve a la app: el estado pasa a <b>«en marcha»</b>. Pulsa <b>«Crear cuenta y obtener clave»</b> y luego <b>«Añadir claves de proveedores»</b> (o envíale las del motor integrado). Con <b>Iniciar</b> y <b>Detener</b> controlas el servidor sin abrir Termux (Android pide el permiso «Ejecutar comandos en Termux» la primera vez).</p>
-      <p>Para que no se detenga con la pantalla apagada, quita la optimización de batería de Termux en los ajustes de Android.</p>
+      <p>En la app Android: <b>Ajustes</b> → <b>Motor de IA</b> → <b>En este teléfono</b> → <b>«Descargar Termux (F-Droid)»</b>. Usa la versión de <a href="https://f-droid.org/packages/com.termux/">F-Droid</a>; la de Play Store no sirve.</p>
+      <h3 style="margin-top:18px"><span class="num">2</span>Pulsa «Instalar o activar»</h3>
+      <p>La app abre Termux y ejecuta la instalación: Node.js y el servidor (unos minutos). Android pide una vez el permiso «Ejecutar comandos en Termux». Al terminar, Termux devuelve la dirección y la clave a la app, que pregunta antes de guardarlas.</p>
+      <p><b>Solo la primera vez</b>, si Termux aún no acepta órdenes de otras apps, la app copia este comando y abre Termux: mantén pulsado → <b>Paste</b> → Enter.</p>
+      <pre>curl -fsSL https://humanx123.github.io/puente-cientifico/instalar/puente-ia-termux.sh | bash -s -- --botones</pre>
+      <p>El <a href="instalar/puente-ia-termux.sh">script</a> comprueba el SHA-256 del <a href="instalar/servidor.tgz">paquete</a>, instala el comando <code>puente-ia</code> y activa los botones de la app. Después basta con tocar <b>Instalar o activar</b>, <b>Claves de proveedores</b>, <b>Actualizar</b>, <b>Probar</b> o <b>Apagar</b>.</p>
+      <h3 style="margin-top:18px"><span class="num">3</span>Añade una clave gratuita</h3>
+      <p>El asistente de Termux te guía: elige un proveedor gratuito, abre su página para crear la clave y pégala. El servidor es <b>nuevo y único para este teléfono</b>: crea su propia cuenta y su clave, y solo responde dentro del teléfono (<code>127.0.0.1</code>).</p>
+      <p>Para que no se apague con la pantalla apagada, quita la optimización de batería de Termux en los ajustes de Android.</p>
     </div>
   </div>
 

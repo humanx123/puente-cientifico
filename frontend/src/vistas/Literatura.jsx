@@ -337,6 +337,20 @@ function Articulos({ descargar }) {
 // ---------------------------------------------------------------------------
 // Libros · LibGen (libgen-api-enhanced) y Z-Library (API de heartleo/zlib)
 // ---------------------------------------------------------------------------
+
+/** Filtro por editorial sobre los resultados ya cargados (sin volver a buscar). Ignora mayúsculas y acentos. */
+const normEd = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+function filtrarEditorial(lista, editorial) {
+  const q = normEd(editorial)
+  return q ? (lista || []).filter((l) => normEd(l.editorial).includes(q)) : (lista || [])
+}
+/** Editoriales presentes en los resultados, las más repetidas primero (para sugerirlas). */
+function editorialesDe(lista) {
+  const n = new Map()
+  for (const l of lista || []) { const e = String(l.editorial || '').trim(); if (e) n.set(e, (n.get(e) || 0) + 1) }
+  return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([e]) => e).slice(0, 80)
+}
+
 function Libros({ fuente, descargarLibro }) {
   const avisar = useAviso()
   const esZ = fuente === 'zlib'
@@ -347,10 +361,12 @@ function Libros({ fuente, descargarLibro }) {
   const [idioma, setIdioma] = usePref(`${fuente}.idioma`, '')
   const [anio, setAnio] = useState('')
   const [orden, setOrden] = useState('relevancia')
+  const [editorial, setEditorial] = useState('')
   const [res, setRes] = useState(null)
   const [cargando, setCargando] = useState(false)
   const [ultima, setUltima] = useState(null)
-  const seleccion = useSeleccion(res?.lista || null, 'md5')
+  const lista = res ? filtrarEditorial(res.lista, editorial) : null
+  const seleccion = useSeleccion(lista, 'md5')
   const descargarSel = async () => {
     try {
       const r = await api.post('/api/libgen/descargar', { libros: Object.values(seleccion.sel), fuente })
@@ -417,6 +433,9 @@ function Libros({ fuente, descargarLibro }) {
             </select>
           )}
           <input className="entrada mono" style={{ width: 90 }} placeholder="Año" value={anio} onChange={(e) => setAnio(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+          <input className="entrada" style={{ width: 190 }} list="editoriales-libros" placeholder="Editorial" title="Filtra los resultados por editorial (p. ej. Springer, Elsevier, Wiley)" value={editorial} onChange={(e) => setEditorial(e.target.value)} />
+          <datalist id="editoriales-libros">{editorialesDe(res?.lista).map((e) => <option key={e} value={e} />)}</datalist>
+          {editorial && <button type="button" className="btn chico" onClick={() => setEditorial('')}>Quitar editorial</button>}
         </div>
       </form>
 
@@ -435,11 +454,11 @@ function Libros({ fuente, descargarLibro }) {
           ? 'Millones de libros mediante la API de Z-Library. La búsqueda no necesita cuenta. Para descargar directamente inicia sesión en Ajustes → Literatura (cuenta gratuita, con límite diario); sin sesión se descarga por md5 desde LibGen.'
           : 'Libros, ficción, cómics, revistas y normas mediante libgen-api-enhanced. EPUB, MOBI, FB2 y CBZ se convierten a PDF para leerlos, anotarlos y traducirlos.'}</p>
       </Vacio>}
-      {res && <div className="mono" style={{ marginBottom: 12, fontSize: 12 }}>{res.lista.length} RESULTADOS{res.dominio ? ` · ${res.dominio.replace('https://', '')}` : ''}</div>}
-      <BarraSeleccion s={seleccion} total={res?.lista.length}>
+      {res && <div className="mono" style={{ marginBottom: 12, fontSize: 12 }}>{editorial ? `${lista.length} DE ${res.lista.length}` : res.lista.length} RESULTADOS{editorial ? ` · EDITORIAL «${editorial.toUpperCase()}»` : ''}{res.dominio ? ` · ${res.dominio.replace('https://', '')}` : ''}</div>}
+      <BarraSeleccion s={seleccion} total={lista?.length}>
         <button className="btn chico primario" onClick={descargarSel}><Download size={13} />Descargar {seleccion.n} a la biblioteca</button>
       </BarraSeleccion>
-      {res?.lista.map((l) => (
+      {lista?.map((l) => (
         <div key={l.md5} className={`obra libro ${seleccion.marcado(l) ? 'marcada' : ''}`} style={{ gridTemplateColumns: '22px 64px 1fr' }}>
           <label className="casilla" style={{ alignSelf: 'start', marginTop: 2 }} title="Seleccionar para descargar en lote">
             <input type="checkbox" checked={seleccion.marcado(l)} onChange={() => seleccion.alternar(l)} /></label>

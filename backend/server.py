@@ -13,7 +13,7 @@ from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from puente import deepl, APP_NAME, __version__, actualizaciones, assistant, db, freellmapi, glossary, library, literature, llm, news, translate
+from puente import deepl, APP_NAME, __version__, actualizaciones, assistant, db, freellmapi, glossary, puente_ia, library, literature, llm, news, translate
 from puente.config import BASE_DIR, DATA, EXPORT_DIR, SECRETOS, load_settings, public_settings, save_settings
 
 app = FastAPI(title=APP_NAME, version=__version__)
@@ -28,6 +28,11 @@ news.sembrar()
 def _configurar_freellmapi() -> None:
     """Primer arranque: si FreeLLMAPI está en este equipo, apunta a él e importa su clave unificada."""
     t = load_settings()["traduccion"]
+    try:  # servidor propio de Puente (`puente-ia`): su conexión manda si no hay otro FreeLLMAPI que funcione
+        if puente_ia.sincronizar(t, save_settings):
+            return
+    except Exception:
+        pass
     if t["proveedor"] != "freellmapi" or t.get("freellmapi_clave"):
         return
     try:
@@ -486,7 +491,29 @@ def actualizacion_instalar():
 
 @app.get("/api/freellmapi/estado")
 def fl_estado():
-    return freellmapi.estado(llm.config_activa("traduccion"))
+    try:
+        puente_ia.sincronizar(load_settings()["traduccion"], save_settings)
+    except Exception:
+        pass
+    return {**freellmapi.estado(llm.config_activa("traduccion")), "puente_ia": puente_ia.estado()}
+
+
+@app.post("/api/freellmapi/terminal")
+def fl_terminal(datos: dict = Body(...)):
+    """Abre la terminal (cmd) con una acción fija de `puente-ia`: instalar, activar, claves, actualizar…"""
+    try:
+        puente_ia.abrir_terminal(str(datos.get("accion") or ""))
+    except puente_ia.PuenteIAError as e:
+        raise HTTPException(400, str(e))
+    return puente_ia.estado()
+
+
+@app.post("/api/freellmapi/usar-propio")
+def fl_usar_propio():
+    """Configura la traducción con el servidor propio de este equipo (`puente-ia`)."""
+    if not puente_ia.sincronizar(load_settings()["traduccion"], save_settings, forzar=True):
+        raise HTTPException(400, "Aún no hay servidor propio conectado. Pulsa «Instalar o activar» y sigue la terminal.")
+    return {**freellmapi.estado(llm.config_activa("traduccion")), "puente_ia": puente_ia.estado()}
 
 
 @app.post("/api/freellmapi/importar-clave")

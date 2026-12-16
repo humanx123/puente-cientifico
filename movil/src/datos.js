@@ -72,6 +72,7 @@ export const AJUSTES_INICIALES = {
   clave: '',
   modelo: 'auto',
   claveTel: '', // clave unificada del FreeLLMAPI de este teléfono
+  puertoTel: 3001, // puerto del servidor propio (lo elige «puente-ia» y llega con «conectar»)
   modeloTel: 'auto',
   modelosAuto: true, // motor integrado: cada proveedor elige y alterna sus modelos
   combinar: true, // motor integrado: varios proveedores traducen y uno fusiona lo mejor

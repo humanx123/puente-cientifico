@@ -150,12 +150,25 @@ export function proveedoresActivos(cfg) {
   }).filter((p) => p.activo !== false && p.url && (p.clave || (p.sinClave && !(p.sinClaveSoloApp && !nativo()))))
 }
 
-/** FreeLLMAPI instalado dentro del teléfono con Termux (guía oficial de FreeLLMAPI para Android). */
+/** Servidor de IA propio dentro del teléfono (FreeLLMAPI con «puente-ia» en Termux). El puerto lo elige el servidor. */
 export const PUERTO_TELEFONO = 3001
 export const URL_TELEFONO = `http://127.0.0.1:${PUERTO_TELEFONO}`
+export const urlTelefono = (cfg) => `http://127.0.0.1:${Number(cfg?.puertoTel) || PUERTO_TELEFONO}`
 
 /** Servidor FreeLLMAPI al que habla la app: el del PC o el de este teléfono. */
-export const destino = (cfg) => (cfg.modo === 'telefono' ? { url: URL_TELEFONO, clave: cfg.claveTel || '' } : { url: cfg.url, clave: cfg.clave })
+export const destino = (cfg) => (cfg.modo === 'telefono' ? { url: urlTelefono(cfg), clave: cfg.claveTel || '' } : { url: cfg.url, clave: cfg.clave })
+
+/** Lee «puentecientifico://conectar?h=127.0.0.1:PUERTO&k=CLAVE» (lo manda «puente-ia conectar»). Sólo acepta 127.0.0.1. */
+export function leerEnlaceConexion(url) {
+  const m = /^puentecientifico:\/\/conectar\/?\?(.*)$/i.exec(String(url || ''))
+  if (!m) return null
+  const q = new URLSearchParams(m[1])
+  const h = /^127\.0\.0\.1:(\d{2,5})$/.exec(q.get('h') || '')
+  const k = q.get('k') || ''
+  const puerto = h ? Number(h[1]) : 0
+  if (!puerto || puerto > 65535 || !/^[\w.-]{8,300}$/.test(k)) return null
+  return { puerto, clave: k }
+}
 
 export const motorListo = (cfg) => (cfg.modo === 'integrado' ? proveedoresActivos(cfg).length > 0 : cfg.modo === 'telefono' ? !!cfg.claveTel : !!normalizarUrl(cfg.url))
 /** ¿Puede traducir? Con DeepL basta, aunque no haya motor de IA. */

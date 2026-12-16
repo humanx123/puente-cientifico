@@ -90,6 +90,16 @@ def _asegurar_freellmapi(cfg: dict) -> None:
     with _arranque_lock:
         if freellmapi.responde(url, timeout=1.5)[0]:
             return
+        from . import puente_ia
+        if puente_ia.es_suya(url):  # servidor propio de Puente: se enciende sin ventana
+            if puente_ia.arrancar():
+                c = puente_ia.conexion()
+                if c and c["url"] != url:
+                    from .config import save_settings
+                    save_settings({"traduccion": {"freellmapi_url": c["url"]}})
+                    cfg["freellmapi_url"] = c["url"]
+                return
+            raise LLMError("No pude encender el servidor de IA de Puente. En Ajustes → Traducción e IA pulsa «Instalar o activar».", fatal=True)
         nueva = freellmapi.arrancar(cfg.get("freellmapi_ruta"), url)
         if not nueva:
             raise LLMError("FreeLLMAPI no está corriendo y no pude iniciarlo. Ábrelo desde el menú Inicio "

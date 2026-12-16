@@ -1,5 +1,6 @@
 // Pestañas LibGen, Z-Library y Directa de Literatura, y el interruptor de Tor (como en la app de escritorio).
 import { useEffect, useRef, useState } from 'react'
+import { editorialesDe, filtrarEditorial } from '../editorial.js'
 import { Download, ExternalLink, Loader2, Search, ShieldAlert, SlidersHorizontal, Square, Zap } from 'lucide-react'
 import { EXTENSIONES, IDIOMAS_LIBROS, TEMAS_LIBGEN, ZLIB_OFICIAL, bajarLibro, buscarLibgen, buscarZlib, conectadoZ, enlaceLibro } from '../libros.js'
 import { expandir, resolver, tipoConsulta } from '../directa.js'
@@ -100,6 +101,7 @@ export function Libros({ fuente, alAgregar, abrirDoc }) {
   const clavePref = `lit.${fuente}`
   const [f, setF] = useState(() => ({ q: '', modo: 'todo', temas: ['libros'], extension: '', idioma: '', anio: '', orden: 'relevancia', ...leerPref(clavePref, {}) }))
   const [verFiltros, setVerFiltros] = useState(false)
+  const [editorial, setEditorial] = useState('')
   const [res, setRes] = useState(() => memoria[fuente]?.res || null)
   const [pagina, setPagina] = useState(() => memoria[fuente]?.pagina || 1)
   const [bajando, setBajando] = useState(() => memoria[fuente]?.bajando || {})
@@ -150,7 +152,8 @@ export function Libros({ fuente, alAgregar, abrirDoc }) {
     }
   }
 
-  const filtrosActivos = [f.modo !== 'todo' && (f.modo === 'titulo' ? 'título' : 'autor'), f.extension, f.idioma && IDIOMAS_LIBROS.find(([c]) => c === f.idioma)?.[1], f.anio].filter(Boolean)
+  const lista = res ? filtrarEditorial(res.libros, editorial) : null
+  const filtrosActivos = [editorial && `editorial: ${editorial}`, f.modo !== 'todo' && (f.modo === 'titulo' ? 'título' : 'autor'), f.extension, f.idioma && IDIOMAS_LIBROS.find(([c]) => c === f.idioma)?.[1], f.anio].filter(Boolean)
 
   return (
     <>
@@ -178,6 +181,8 @@ export function Libros({ fuente, alAgregar, abrirDoc }) {
             <label className="campo"><span>Idioma</span>
               <select className="entrada" value={f.idioma} onChange={(e) => poner('idioma', e.target.value)}>{IDIOMAS_LIBROS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
             <label className="campo"><span>Año</span><input className="entrada" inputMode="numeric" maxLength={4} style={{ width: 90 }} value={f.anio} onChange={(e) => poner('anio', e.target.value.replace(/\D/g, ''))} placeholder="2020" /></label>
+            <label className="campo"><span>Editorial</span><input className="entrada" list="editoriales-libros" style={{ width: 170 }} value={editorial} onChange={(e) => setEditorial(e.target.value)} placeholder="Springer, Elsevier…" autoCapitalize="off" />
+              <datalist id="editoriales-libros">{editorialesDe(res?.libros).map((e) => <option key={e} value={e} />)}</datalist></label>
             {esZ && <label className="campo"><span>Ordenar</span>
               <select className="entrada" value={f.orden} onChange={(e) => poner('orden', e.target.value)}><option value="relevancia">Relevancia</option><option value="populares">Populares</option><option value="recientes">Recientes</option><option value="anio">Año</option><option value="titulo">Título</option></select></label>}
           </div>
@@ -189,11 +194,12 @@ export function Libros({ fuente, alAgregar, abrirDoc }) {
               ))}
             </div>
           )}
-          <button type="button" className="enlace" onClick={() => setF((x) => { const n = { ...x, modo: 'todo', extension: '', idioma: '', anio: '', temas: ['libros'] }; guardarPref(clavePref, n); return n })}>quitar filtros</button>
+          <button type="button" className="enlace" onClick={() => setF((x) => { const n = { ...x, modo: 'todo', extension: '', idioma: '', anio: '', temas: ['libros'] }; guardarPref(clavePref, n); setEditorial(''); return n })}>quitar filtros</button>
         </div></div>
       )}
-      {res && <p className="tenue mono" style={{ fontSize: 11.5 }}>{res.libros.length} resultado(s){res.ruta}</p>}
-      {res?.libros.map((l) => {
+      {res && <p className="tenue mono" style={{ fontSize: 11.5 }}>{editorial ? `${lista.length} de ${res.libros.length}` : res.libros.length} resultado(s){editorial ? ` · editorial «${editorial}»` : ''}{res.ruta}</p>}
+      {res && editorial && !lista.length && <p className="tenue">Ninguno de estos resultados es de esa editorial. <button type="button" className="enlace" onClick={() => setEditorial('')}>Quitar el filtro</button></p>}
+      {lista?.map((l) => {
         const id = l.md5 || l.zid
         const b = bajando[id]
         return (
