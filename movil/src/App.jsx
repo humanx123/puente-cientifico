@@ -3,7 +3,7 @@ import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { Library, BookOpen, Search, BookA, Settings } from 'lucide-react'
 import { cargarAjustes, guardarPref, leerPref } from './datos.js'
-import { motorListo, nombreMotor } from './motor.js'
+import { leerEnlaceConexion, nombreMotor, traduccionLista } from './motor.js'
 import Biblioteca from './vistas/Biblioteca.jsx'
 import Lector from './vistas/Lector.jsx'
 import Literatura from './vistas/Literatura.jsx'
@@ -19,7 +19,7 @@ const VISTAS = [
 ]
 
 export default function App() {
-  const [vista, setVista] = useState(() => (motorListo(cargarAjustes()) ? 'biblioteca' : 'ajustes'))
+  const [vista, setVista] = useState(() => (traduccionLista(cargarAjustes()) ? 'biblioteca' : 'ajustes'))
   const [doc, setDoc] = useState(null)
   const [ajustes, setAjustesE] = useState(cargarAjustes)
   const [glosario, setGlosarioE] = useState(() => leerPref('glosario', []))
@@ -33,6 +33,24 @@ export default function App() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const h = CapApp.addListener('backButton', () => window.__puenteAtras?.() || setVista((v) => { if (v === 'biblioteca') CapApp.exitApp(); return 'biblioteca' }))
+    return () => { h.then((x) => x.remove()) }
+  }, [])
+
+  // «puente-ia conectar» (Termux) abre la app con la dirección y la clave del servidor propio. Se pregunta antes.
+  const [recarga, setRecarga] = useState(0)
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    const tomar = (url) => {
+      const c = leerEnlaceConexion(url)
+      if (!c || sessionStorage.getItem('enlace') === url) return
+      sessionStorage.setItem('enlace', url)
+      if (!window.confirm(`¿Conectar Puente Científico con el servidor de IA de este teléfono (127.0.0.1:${c.puerto})?\n\nLa clave sólo se guarda en esta app.`)) return
+      setAjustes({ ...cargarAjustes(), modo: 'telefono', puertoTel: c.puerto, claveTel: c.clave, modeloTel: cargarAjustes().modeloTel || 'auto' })
+      setRecarga((x) => x + 1)
+      setVista('ajustes')
+    }
+    CapApp.getLaunchUrl().then((r) => r?.url && tomar(r.url)).catch(() => {})
+    const h = CapApp.addListener('appUrlOpen', (e) => tomar(e.url))
     return () => { h.then((x) => x.remove()) }
   }, [])
 
@@ -58,7 +76,7 @@ export default function App() {
         {vista === 'lector' && <Lector doc={doc} cfg={cfg} glosario={glosario} irA={setVista} />}
         {vista === 'literatura' && <Literatura cfg={cfg} alAgregar={(id) => { setVersion((x) => x + 1); return id }} abrirDoc={abrirDoc} irA={setVista} />}
         {vista === 'glosario' && <Glosario glosario={glosario} setGlosario={setGlosario} />}
-        {vista === 'ajustes' && <Ajustes ajustes={ajustes} setAjustes={setAjustes} />}
+        {vista === 'ajustes' && <Ajustes key={recarga} ajustes={ajustes} setAjustes={setAjustes} />}
       </main>
     </div>
   )

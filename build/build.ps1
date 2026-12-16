@@ -82,6 +82,9 @@ New-Item -ItemType Directory -Force $App | Out-Null
 foreach ($item in @("puente", "datos", "static", "server.py", "run.py", "diagnostico.py", "requirements.txt")) {
     Copy-Item -Recurse -Force "$Raiz\backend\$item" $App
 }
+# Servidor de IA propio (puente-ia): instalador y paquete, para instalar sin descargar
+New-Item -ItemType Directory -Force "$App\servidor" | Out-Null
+Copy-Item -Force "$Raiz\docs\instalar\puente-ia-windows.ps1", "$Raiz\docs\instalar\servidor.tgz" "$App\servidor"
 New-Item -ItemType Directory -Force "$App\assets" | Out-Null
 $PyDev = @("$Raiz\.venv\Scripts\python.exe", "$Raiz\..\..\..\.venv\Scripts\python.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $PyDev) { $PyDev = "python" }

@@ -20,7 +20,7 @@ from pathlib import Path
 import fitz
 import requests
 
-from . import db, glossary, library, llm
+from . import db, deepl, glossary, library, llm
 from .config import EXPORT_DIR, TRANSLATED_DIR, load_settings
 
 IDIOMAS = {
@@ -33,6 +33,7 @@ LOTE_MAX_CHARS = 3800
 
 _jobs: dict[str, dict] = {}
 _jobs_lock = threading.Lock()
+ULTIMO_MOTOR = {"motor": "", "aviso": ""}  # quién tradujo el último lote y por qué no fue DeepL
 
 
 class TranslateError(Exception):
@@ -219,37 +220,38 @@ def _limpiar_salida(original: str, traducido: str) -> str:
     return t
 
 
-def _deepl_traducir(textos: list[str], origen: str, destino: str, claves: list[str], cfg: dict | None = None) -> list[str]:
-    """DeepL con rotación: una clave agotada no detiene la traducción."""
-    target = {"es": "ES", "en": "EN-US", "pt": "PT-BR", "fr": "FR", "de": "DE", "it": "IT"}.get(destino, destino.upper())
-    session = llm._session(cfg or llm.config_activa("traduccion"))
-    for clave in [str(x).strip() for x in claves if str(x).strip()]:
-        base = "https://api-free.deepl.com" if clave.endswith(":fx") else "https://api.deepl.com"
-        try:
-            r = session.post(f"{base}/v2/translate", headers={"Authorization": f"DeepL-Auth-Key {clave}", "User-Agent": "PuenteCientifico/1.5"}, data=[("text", x) for x in textos] + [("target_lang", target)], timeout=60)
-            if r.status_code == 200:
-                out = [str(x.get("text", "")) for x in r.json().get("translations", [])]
-                if len(out) == len(textos): return out
-            if r.status_code not in (403, 429, 456): r.raise_for_status()
-        except requests.RequestException:
-            continue
-    raise TranslateError("Todas las claves de DeepL fallaron o agotaron cuota.")
-
-
 def traducir_textos(textos: list[str], origen: str, destino: str, terminos_todos: list[list[str]],
                     cfg: dict | None = None) -> list[str]:
+    """DeepL primero, rotando claves; si ninguna puede traducir, sigue el motor de IA (FreeLLMAPI por defecto)."""
     cfg = cfg or llm.config_activa("traduccion")
-    claves = cfg.get("deepl_claves") or ([cfg.get("deepl_clave")] if cfg.get("deepl_clave") else [])
-    if claves and cfg.get("deepl_uso", "revisar") in ("solo", "revisar"):
-        try:
-            resultado = _deepl_traducir(textos, origen, destino, claves, cfg)
-            if cfg.get("deepl_uso") == "solo": return resultado
-            textos = resultado
-        except TranslateError:
-            if cfg.get("deepl_uso") == "solo": raise
+    if not deepl.activo(cfg):
+        return _traducir_ia(textos, origen, destino, terminos_todos, cfg)
+    try:
+        borradores = deepl.traducir(textos, origen, destino, cfg)
+    except deepl.SinDeepL as e:
+        ULTIMO_MOTOR.update(motor="ia", aviso=str(e))
+        return _traducir_ia(textos, origen, destino, terminos_todos, cfg)
+    ULTIMO_MOTOR.update(motor="deepl", aviso="")
+    if cfg.get("deepl_uso") == "solo":
+        return borradores
+    try:
+        res = _traducir_ia(textos, origen, destino, terminos_todos, cfg, borradores)
+        ULTIMO_MOTOR.update(motor="deepl+ia")
+        return res
+    except (llm.LLMError, TranslateError):
+        return borradores  # sin revisión de IA, la traducción de DeepL sigue siendo válida
+
+
+def _traducir_ia(textos: list[str], origen: str, destino: str, terminos_todos: list[list[str]], cfg: dict,
+                 borradores: list[str] | None = None) -> list[str]:
     terminos = glossary.coincidencias(" ".join(textos), terminos_todos)
     sistema = _prompt_sistema(origen, destino, terminos)
-    usuario = json.dumps({"segmentos": textos}, ensure_ascii=False)
+    datos = {"segmentos": textos}
+    if borradores:
+        sistema += ("\nEl objeto trae también \"borradores\": una traducción previa de cada segmento. Corrige sus errores de "
+                    "sentido, terminología y estilo comparándola con el original, y devuelve la versión final.")
+        datos["borradores"] = borradores
+    usuario = json.dumps(datos, ensure_ascii=False)
     # ~0,45 tokens por carácter de salida (con margen para el JSON y para idiomas más largos)
     tope = int(sum(len(t) for t in textos) * 0.9) + 64 * len(textos) + 200
     for _ in range(2):
@@ -457,6 +459,8 @@ def _ejecutar(job: dict, glosarios: list[int], reintentar: bool) -> None:
             segs = por_pagina.get(p, [])
             if segs:
                 _traducir_segmentos(segs, job["origen"], job["destino"], terminos, cfg, job)
+            if segs and deepl.activo(cfg) and ULTIMO_MOTOR["aviso"]:
+                job["aviso"] = ULTIMO_MOTOR["aviso"] + " Continuó el motor de IA."
             job["paginas_hechas"] += 1
             if time.time() - ultima_construccion > 8:
                 construir_pdf(trad["id"])
@@ -474,7 +478,7 @@ def _ejecutar(job: dict, glosarios: list[int], reintentar: bool) -> None:
             job["estado"] = "con_errores"
             job["mensaje"] = f"Terminado con {job['errores']} segmentos sin traducir (puedes reintentarlos)."
         else:
-            job["estado"], job["mensaje"] = "completado", "Traducción terminada."
+            job["estado"], job["mensaje"] = "completado", "Traducción terminada." + (" " + job["aviso"] if job.get("aviso") else "")
     except Exception as e:  # el trabajo nunca debe tumbar el servidor
         job["estado"] = "error"
         job["mensaje"] = str(e)[:400]

@@ -1,6 +1,6 @@
 {
   "name": "puente-cientifico-movil",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "private": true,
   "description": "Puente Científico web y Android: biblioteca PDF, traducción, asistente y literatura con FreeLLMAPI como motor de IA.",
   "type": "module",

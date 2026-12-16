@@ -32,12 +32,18 @@ def _tupla(v: str) -> tuple[int, ...]:
 
 
 def _consultar() -> dict:
-    r = requests.get(f"https://api.github.com/repos/{REPO}/releases/latest", timeout=15,
+    # El repositorio también publica el APK y otras apps: se usa la release más nueva que traiga el instalador de Windows.
+    r = requests.get(f"https://api.github.com/repos/{REPO}/releases", params={"per_page": 30}, timeout=15,
                      headers={"Accept": "application/vnd.github+json", "User-Agent": "PuenteCientifico"})
     r.raise_for_status()
-    rel = r.json()
+
+    def _exe(rel: dict):
+        return next((a for a in rel.get("assets", []) if re.fullmatch(r"PuenteCientifico-Setup-[\d.]+\.exe", a.get("name", ""))), None)
+
+    candidatas = [x for x in r.json() if not x.get("draft") and not x.get("prerelease") and _exe(x)]
+    rel = max(candidatas, key=lambda x: _tupla(str(x.get("tag_name") or "")), default={})
     ultima = str(rel.get("tag_name") or "").lstrip("vV")
-    exe = next((a for a in rel.get("assets", []) if re.fullmatch(r"PuenteCientifico-Setup-[\d.]+\.exe", a.get("name", ""))), None)
+    exe = _exe(rel) if rel else None
     digest = str((exe or {}).get("digest") or "")
     return {
         "actual": __version__,

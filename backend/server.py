@@ -13,7 +13,7 @@ from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from puente import APP_NAME, __version__, actualizaciones, assistant, db, freellmapi, glossary, library, literature, llm, news, translate
+from puente import deepl, APP_NAME, __version__, actualizaciones, assistant, db, freellmapi, glossary, puente_ia, library, literature, llm, news, translate
 from puente.config import BASE_DIR, DATA, EXPORT_DIR, SECRETOS, load_settings, public_settings, save_settings
 
 app = FastAPI(title=APP_NAME, version=__version__)
@@ -28,6 +28,11 @@ news.sembrar()
 def _configurar_freellmapi() -> None:
     """Primer arranque: si FreeLLMAPI está en este equipo, apunta a él e importa su clave unificada."""
     t = load_settings()["traduccion"]
+    try:  # servidor propio de Puente (`puente-ia`): su conexión manda si no hay otro FreeLLMAPI que funcione
+        if puente_ia.sincronizar(t, save_settings):
+            return
+    except Exception:
+        pass
     if t["proveedor"] != "freellmapi" or t.get("freellmapi_clave"):
         return
     try:
@@ -105,7 +110,14 @@ def guardar_ajustes(patch: dict = Body(...)):
         sec, key = patch.pop("borrar_clave").split(".")
         patch.setdefault(sec, {})[key] = ""
     save_settings(patch)
+    if "deepl_claves" in (patch.get("traduccion") or {}):
+        deepl.olvidar_estado()
     return public_settings()
+
+
+@app.get("/api/deepl/uso")
+def deepl_uso():
+    return deepl.uso(llm.config_activa("traduccion"))
 
 
 @app.post("/api/abrir-url")
@@ -447,7 +459,11 @@ def probar_modelo(datos: dict = Body(default={})):
     cfg = llm.config_activa(datos.get("para", "traduccion"))
     t = translate.traducir_textos(["The virus replicates in the host cell."], "en", "es", [], cfg)
     via = llm.ULTIMA_RUTA["via"] if cfg["proveedor"] != "ollama" else ""
-    return {"ok": True, "modelo": llm.modelo_de(cfg) + (f" → {via}" if via else ""), "muestra": t[0]}
+    modelo = llm.modelo_de(cfg) + (f" → {via}" if via else "")
+    if deepl.activo(cfg):
+        u = translate.ULTIMO_MOTOR
+        modelo = {"deepl": "DeepL", "deepl+ia": f"DeepL + {modelo}"}.get(u["motor"], f"{u['aviso']} Tradujo {modelo}")
+    return {"ok": True, "modelo": modelo, "muestra": t[0]}
 
 
 def _cerrar_app() -> None:
@@ -475,7 +491,29 @@ def actualizacion_instalar():
 
 @app.get("/api/freellmapi/estado")
 def fl_estado():
-    return freellmapi.estado(llm.config_activa("traduccion"))
+    try:
+        puente_ia.sincronizar(load_settings()["traduccion"], save_settings)
+    except Exception:
+        pass
+    return {**freellmapi.estado(llm.config_activa("traduccion")), "puente_ia": puente_ia.estado()}
+
+
+@app.post("/api/freellmapi/terminal")
+def fl_terminal(datos: dict = Body(...)):
+    """Abre la terminal (cmd) con una acción fija de `puente-ia`: instalar, activar, claves, actualizar…"""
+    try:
+        puente_ia.abrir_terminal(str(datos.get("accion") or ""))
+    except puente_ia.PuenteIAError as e:
+        raise HTTPException(400, str(e))
+    return puente_ia.estado()
+
+
+@app.post("/api/freellmapi/usar-propio")
+def fl_usar_propio():
+    """Configura la traducción con el servidor propio de este equipo (`puente-ia`)."""
+    if not puente_ia.sincronizar(load_settings()["traduccion"], save_settings, forzar=True):
+        raise HTTPException(400, "Aún no hay servidor propio conectado. Pulsa «Instalar o activar» y sigue la terminal.")
+    return {**freellmapi.estado(llm.config_activa("traduccion")), "puente_ia": puente_ia.estado()}
 
 
 @app.post("/api/freellmapi/importar-clave")

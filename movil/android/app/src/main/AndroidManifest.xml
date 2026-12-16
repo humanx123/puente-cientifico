@@ -23,6 +23,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- «puente-ia conectar» en Termux pasa aquí la dirección y la clave del servidor propio; la app pregunta antes -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="puentecientifico" android:host="conectar" />
+            </intent-filter>
+
         </activity>
 
         <provider
@@ -39,7 +47,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Iniciar y detener FreeLLMAPI dentro de Termux (lo concede el usuario) -->
+    <!-- Instalar, activar y actualizar el servidor de IA propio dentro de Termux (lo concede el usuario) -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <!-- Para saber si Orbot (Tor) está instalado -->

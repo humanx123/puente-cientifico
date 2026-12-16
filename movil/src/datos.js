@@ -72,10 +72,11 @@ export const AJUSTES_INICIALES = {
   clave: '',
   modelo: 'auto',
   claveTel: '', // clave unificada del FreeLLMAPI de este teléfono
+  puertoTel: 3001, // puerto del servidor propio (lo elige «puente-ia» y llega con «conectar»)
   modeloTel: 'auto',
   modelosAuto: true, // motor integrado: cada proveedor elige y alterna sus modelos
   combinar: true, // motor integrado: varios proveedores traducen y uno fusiona lo mejor
-  deepl: { clave: '', uso: 'revisar' }, // DeepL opcional: 'revisar' (DeepL + revisión IA) · 'solo' · 'no'
+  deepl: { claves: [], uso: 'revisar' }, // claves de DeepL en rotación: 'revisar' (DeepL + revisión IA) · 'solo' · 'no'
   idioma: 'es',
   espera: 120,
   tema: 'claro',

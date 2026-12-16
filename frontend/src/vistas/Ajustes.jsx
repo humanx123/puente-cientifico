@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Save, RefreshCw, FlaskConical, FolderOpen, Loader2, Cpu, BookMarked, Newspaper, Palette, Info, Trash2, Plus, Stethoscope, Wrench } from 'lucide-react'
+import { Save, RefreshCw, FlaskConical, FolderOpen, Loader2, Cpu, BookMarked, Newspaper, Palette, Info, Trash2, Plus, Stethoscope, Wrench, Terminal, KeyRound, Download, Square } from 'lucide-react'
 import { api, abrirRuta, abrirUrl, dialogoNativo, IDIOMAS_UI } from '../api.js'
 import { Cabecera, Campo, Casilla, PanelLateral, useAviso, usePeriodico } from '../ui.jsx'
 import { BuscarActualizaciones } from '../actualizacion.jsx'
@@ -103,10 +103,10 @@ export default function Ajustes({ ajustes, setAjustes, estado, onNueva }) {
               <div className="caja">
                 <div className="caja-cab">DeepL con rotación de claves</div>
                 <div className="caja-cuerpo col deepl-rotacion">
-                  <p className="tenue texto-deepl-correcto">Una clave por línea. Si una alcanza su cuota o falla, se prueba la siguiente.</p>
-                  <p className="tenue">Una clave por lÃ­nea. Si una alcanza su cuota o falla, se prueba la siguiente.</p>
-                  <textarea className="entrada mono" rows={4} value={(t.deepl_claves || []).join('\n')} onChange={(e) => set('traduccion', 'deepl_claves', e.target.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean))} placeholder={'clave-1:fx\nclave-2:fx'} />
-                  <select className="entrada" value={t.deepl_uso || 'revisar'} onChange={(e) => set('traduccion', 'deepl_uso', e.target.value)}><option value="revisar">DeepL + revisión IA</option><option value="solo">Solo DeepL</option><option value="no">Desactivado</option></select>
+                  <p className="tenue">Una clave por línea. DeepL traduce primero; si una clave agota su cuota o falla se usa la siguiente, y cuando no queda ninguna sigue el motor de IA elegido arriba.</p>
+                  <textarea className="entrada mono" rows={4} spellCheck={false} value={(t.deepl_claves || []).join('\n')} onChange={(e) => set('traduccion', 'deepl_claves', e.target.value.split(/\r?\n/))} placeholder={'clave-1:fx\nclave-2:fx'} />
+                  <select className="entrada" value={t.deepl_uso || 'revisar'} onChange={(e) => set('traduccion', 'deepl_uso', e.target.value)}><option value="revisar">DeepL + revisión IA</option><option value="solo">DeepL (IA solo si se agota)</option><option value="no">Desactivado</option></select>
+                  <UsoDeepl guardar={async () => setAjustes(await api.put('/api/ajustes', { traduccion: t }))} />
                 </div>
               </div>
               <datalist id="modelos">{modelos.map((m) => <option key={m} value={m} />)}</datalist>
@@ -283,6 +283,7 @@ function PanelFreeLLMAPI({ t, set, setAjustes, cargarModelos, cargandoM }) {
         <b>FreeLLMAPI</b> une las capas gratuitas de Gemini, Groq, Cerebras, SambaNova, NVIDIA, Mistral, OpenRouter, GitHub Models y más tras un solo endpoint.
         Con el modelo <span className="mono">auto</span> elige el mejor disponible y cambia solo si uno llega a su límite. Las claves de los proveedores se gestionan en su panel.
       </div>
+      {est?.puente_ia?.disponible && <ServidorPropio est={est} t={t} refrescar={refrescar} setAjustes={setAjustes} />}
       <div className="caja">
         <div className="caja-cab"><span className="num">FL</span>Estado
           <button className="btn chico" style={{ marginLeft: 'auto' }} onClick={refrescar}><RefreshCw size={12} />Comprobar</button></div>
@@ -337,6 +338,54 @@ function PanelFreeLLMAPI({ t, set, setAjustes, cargarModelos, cargandoM }) {
           </div>
         </Campo>
         <div className="ancho"><Casilla checked={t.freellmapi_autoarranque} onChange={(v) => set('traduccion', 'freellmapi_autoarranque', v)}>Iniciar FreeLLMAPI automáticamente cuando haga falta traducir o preguntar</Casilla></div>
+      </div>
+    </div>
+  )
+}
+
+// Servidor de IA propio en este equipo: FreeLLMAPI con el comando `puente-ia`, en una ventana de cmd.
+// Cada equipo crea el suyo (cuenta y clave únicas). La app solo lee su dirección y su clave de %USERPROFILE%\.puente-ia.
+function ServidorPropio({ est, t, refrescar, setAjustes }) {
+  const avisar = useAviso()
+  const p = est.puente_ia
+  const [esperando, setEsperando] = useState(false)
+  const enUso = p.conectado && (t.freellmapi_url || '').replace(/\/$/, '') === p.url
+  usePeriodico(async () => {
+    if (!esperando) return
+    const r = await api.get('/api/freellmapi/estado').catch(() => null)
+    if (r?.puente_ia?.corriendo) { setEsperando(false); refrescar(); setAjustes(await api.get('/api/ajustes')) }
+  }, 3000, [esperando])
+  const terminal = async (accion, texto) => {
+    try {
+      await api.post('/api/freellmapi/terminal', { accion })
+      avisar(texto || 'Se abrió la terminal. Sigue los pasos allí; esta pantalla se actualiza sola.', 'info', 9000)
+      if (['instalar', 'activar', 'claves', 'actualizar'].includes(accion)) setEsperando(true)
+    } catch (e) { avisar(e.message, 'error', 9000) }
+  }
+  const usar = async () => {
+    try { await api.post('/api/freellmapi/usar-propio'); refrescar(); setAjustes(await api.get('/api/ajustes')); avisar('Traducción conectada con tu servidor propio.', 'ok') }
+    catch (e) { avisar(e.message, 'error', 9000) }
+  }
+  return (
+    <div className="caja">
+      <div className="caja-cab"><span className="num"><Terminal size={13} /></span>Servidor de IA propio en este equipo (recomendado)
+        <span className={`chip ${p.corriendo ? 'verde' : ''}`} style={{ marginLeft: 'auto' }}>{p.corriendo ? 'en marcha' : p.instalado ? 'apagado' : 'sin instalar'}</span></div>
+      <div className="caja-cuerpo col">
+        <p className="tenue" style={{ margin: 0, fontSize: 13 }}>
+          Un clic abre una terminal (cmd) que instala o enciende <b>tu propio FreeLLMAPI</b>: nuevo y único para este equipo, con su cuenta y su clave.
+          Te pide claves gratuitas (Gemini, Groq…) y conecta Puente Científico solo. No necesita permisos de administrador; el servidor ya viene incluido (≈4 MB) y Node se descarga si falta.
+        </p>
+        <div className="fila" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <button className="btn primario chico" onClick={() => terminal('activar')}><Terminal size={13} />{p.instalado ? 'Activar y conectar' : 'Instalar y activar'}</button>
+          {p.instalado && <button className="btn chico" onClick={() => terminal('claves')}><KeyRound size={13} />Claves de proveedores</button>}
+          {p.instalado && <button className="btn chico" onClick={() => terminal('actualizar', 'Actualizando el servidor en la terminal…')}><Download size={13} />Actualizar</button>}
+          {p.instalado && <button className="btn chico" onClick={() => terminal('probar')}><FlaskConical size={13} />Probar</button>}
+          {p.instalado && <button className="btn chico" onClick={() => terminal('panel', 'La terminal muestra el usuario y la contraseña del panel y lo abre en el navegador.')}>Panel</button>}
+          {p.corriendo && <button className="btn chico" onClick={() => terminal('detener')}><Square size={13} />Apagar</button>}
+          {p.conectado && !enUso && <button className="btn chico negro" onClick={usar}><Save size={13} />Usar para traducir</button>}
+        </div>
+        {esperando && <div className="fila tenue" style={{ fontSize: 12 }}><Loader2 size={13} className="girar" />Esperando a que la terminal termine…</div>}
+        {enUso && <div className="tenue" style={{ fontSize: 12 }}>La traducción usa este servidor ({p.url.replace('http://', '')}). Se enciende solo al traducir.</div>}
       </div>
     </div>
   )
@@ -641,6 +690,23 @@ function ListaEditable({ valores = [], onChange, placeholder }) {
         </div>
       ))}
       <button className="btn chico" style={{ width: 'fit-content' }} onClick={() => onChange([...valores, ''])}><Plus size={13} />{placeholder ? 'Añadir' : 'Añadir'}</button>
+    </div>
+  )
+}
+
+function UsoDeepl({ guardar }) {
+  const avisar = useAviso()
+  const [filas, setFilas] = useState(null)
+  const [cargando, setCargando] = useState(false)
+  const ver = async () => {
+    setCargando(true)
+    try { await guardar(); const r = await api.get('/api/deepl/uso'); setFilas(r); if (!r.length) avisar('Pega al menos una clave de DeepL.', 'info') }
+    catch (e) { avisar(e.message, 'error') } finally { setCargando(false) }
+  }
+  return (
+    <div className="col">
+      <button className="btn" style={{ width: 'fit-content' }} onClick={ver} disabled={cargando}>{cargando ? <Loader2 size={15} className="girar" /> : <FlaskConical size={15} />}Guardar y comprobar claves</button>
+      {filas?.map((f, i) => <div key={i} className="mono" style={{ fontSize: 12 }}>{f.clave} · {f.estado}{f.limite ? ` · ${f.usados.toLocaleString('es')} de ${f.limite.toLocaleString('es')} caracteres` : ''}</div>)}
     </div>
   )
 }
